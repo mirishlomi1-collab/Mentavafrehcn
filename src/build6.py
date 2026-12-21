@@ -7,12 +7,12 @@ old = open(os.path.join(SITE, 'index.html')).read() if not os.path.exists(os.pat
 if old:
     m = re.search(r'const DATA = (\{.*?\});\nconst \{WORLDS', old, re.S); json.dump(json.loads(m.group(1)), open(os.path.join(HERE,'data5.json'),'w'), ensure_ascii=False)
     shutil.copy(os.path.join(SITE,'audio.json'), os.path.join(HERE,'..','audio5_base.json')) if not os.path.exists(os.path.join(HERE,'..','audio5_base.json')) else None
-data = json.load(open(os.path.join(HERE,'data5.json')))
+data = json.load(open(os.path.join(HERE,'data7.json')))
 sent = json.load(open(os.path.join(HERE,'sentences.json')))
 # ---- narration texts
 narr = {k: v[1] for k, v in json.load(open(os.path.join(HERE,'spec4.json'))).items()}
 narr.update({k: v[1] for k, v in json.load(open(os.path.join(HERE,'spec5.json'))).items()})
-narr.update({"n_sentence": "Une phrase rigolote ! Touche chaque mot, et lis-le.", "n_funny": "Ha ha ha ! C'est rigolo !", "n_tap3": "À toi ! Touche la lettre trois fois."})
+narr.update({"n_sentence": "Une phrase rigolote ! Touche chaque mot, et lis-le.", "n_funny": "Ha ha ha ! C'est rigolo !", "n_tap3": "À toi ! Touche la lettre trois fois.", "n_balloons": "Éclate tous les ballons qui disent :", "n_feed": "Pistache a faim ! Donne-lui le bon biscuit. Écoute :"})
 for i, x in enumerate(sent):
     narr[f"sen_{i}"] = x["text"]
     for j, w in enumerate(x["words"]):

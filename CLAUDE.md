@@ -19,7 +19,7 @@ Lesson flow: sound story (picture + caption + sound, tap letter 3x), catch-the-s
 Spelling notation in src/curriculum.py: (xx) letter team, [x] silent letter, - syllable break.
 
 ## Sources (src/)
-- (src/ holds the v6 sources) curriculum.py: worlds, lessons, words (GCompris picture keys), sound stories, catch lists.
+- curriculum.py: worlds, lessons, words (GCompris picture keys), sound stories, catch lists.
 - build_audio.py: builds audio from /tmp/lsf (git clone github.com/richoux/les_sons_en_francais) and /tmp/gc (sparse clone of KDE/gcompris-data: voices/fr, words/words-webp). Team syllables with no recording (lou, chon, lé...) are made by joining the consonant start of the nearest recorded syllable to the team vowel; Miri can replace them with her own voice in the parent page (stored in IndexedDB on the iPad).
 - gen.py + spec5.json: Piper fr-siwis-medium instructions (v0.0.2 voice cannot say nasal vowels: keep an/on/in/un out of sentences).
 - app.js + style.css + build.py: the page (build.py writes site/index.html and the claude.ai artifact copy).
@@ -29,6 +29,12 @@ Spelling notation in src/curriculum.py: (xx) letter team, [x] silent letter, - s
 - Each world's boss lesson ends with a funny sentence (src6/sentences.json): Lia taps each word in order, hears it, then the sentence, then a silly picture flips in.
 - Instructions, story captions and sentences use Microsoft neural voice fr-FR-DeniseNeural (via edge-tts, chosen by Miri). Letter sounds, syllables and words stay real recordings.
 - Build: python3 src/build6.py fr-FR-DeniseNeural <outdir> (needs speech.platform.bing.com; uses data5.json + audio5_base.json from v5).
+
+## v7 (2026-12-21): slower, more repetition (Miri: "she is 3")
+- One new sound per lesson (45 lessons). src/curriculum7.py turns data5.json into data7.json: practice = every recorded syllable of known sounds; no silent letters anywhere (words with [x] dropped, no "sleeping letter" lesson); world 2 boss is now "ours".
+- Lesson queue: story (tap letter 3x, dots + hand), catch, find x4, slides, Ballons (pop every balloon that says the syllable), Nourris Pistache (drag the right syllable cookie to the dragon), find-syllable, words, review. Pass needs 75%.
+- Saved progress is migrated from v5 lesson numbers (OLDMAP).
+- Funny sentences rewritten without silent letters ("Le lion a ri sur le vélo !").
 
 ## Lessons learned
 - Never use synthesized isolated phonemes; real recordings only (Miri is a native speaker).

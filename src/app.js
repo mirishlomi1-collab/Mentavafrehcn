@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const DATA = /*DATA*/;
-const {WORLDS, LESSONS, STORY, CATCH, FALLBACK} = DATA;
+const {WORLDS, LESSONS, STORY, CATCH, FALLBACK, OLDMAP} = DATA;
 const SENT = /*SENT*/;
 
 /* ================= spelling helpers ================= */
@@ -45,13 +45,20 @@ LESSONS.forEach(L => { L.wordObjs.forEach(w => ALLWORDS[w.sp] = w); if (L.bossWo
 const knownG = upto => LESSONS.slice(0, upto + 1).filter(L => !L.isBoss).flatMap(L => L.new);
 const knownWords = upto => LESSONS.slice(0, upto + 1).flatMap(L => L.isBoss ? [L.bossWord] : L.wordObjs);
 const worldLessons = w => LESSONS.filter(L => L.world === w);
+const knownSyl = upto => [...new Set(LESSONS.slice(0, upto + 1).flatMap(L => L.practice || []))];
 
 /* ================= state ================= */
 const KEY = "lia-lit-v5";
 const fresh = () => ({cur:0, stars:{}, zoo:[], miss:{}, q:null, qi:0, ql:-1, tally:{ok:0, n:0}, name:"Lia",
   settings:{sessionMin:10, stretch:1, narr:true, mic:false}, updatedAt:0});
-let S = fresh();
-try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(fresh(), JSON.parse(raw)); } catch(e){}
+function migrate(s){
+  if (s.ver === 7) return s;
+  const m = i => OLDMAP[Math.min(+i, OLDMAP.length - 1)] || 0;
+  const stars = {}; Object.entries(s.stars || {}).forEach(([k, v]) => stars[m(k)] = v);
+  return Object.assign(s, {ver:7, cur: m(s.cur || 0), stars, q:null, qi:0, ql:-1, tally:{ok:0, n:0}});
+}
+let S = fresh(); S.ver = 7;
+try { const raw = localStorage.getItem(KEY); if (raw) S = migrate(Object.assign(fresh(), JSON.parse(raw))); } catch(e){}
 let docRef = null, dbTimer = null, dbBusy = false, dbDirty = false;
 function save(){
   S.updatedAt = Date.now();
@@ -75,7 +82,7 @@ async function flush(){
     if (snap.exists){
       const remote = snap.data();
       if ((remote.updatedAt || 0) > (S.updatedAt || 0)){
-        S = Object.assign(fresh(), JSON.parse(JSON.stringify(remote)));
+        S = migrate(Object.assign(fresh(), JSON.parse(JSON.stringify(remote))));
         try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
         if (view === "map") showMap();
       }
@@ -314,6 +321,7 @@ function reviewItems(upto){
   LESSONS.slice(0, upto).forEach(L => {
     if (L.isBoss) return;
     L.new.forEach(g => items.push({key:"g:" + g, act:{t:"find", g}}));
+    (L.practice || []).forEach(sp => items.push({key:"s:" + sp, act:{t: Math.random() < .5 ? "slide" : "feed", sp}}));
     L.wordObjs.forEach(w => items.push({key:"w:" + w.sp, act:{t: Math.random() < .5 ? "word" : "pick", w:w.sp}}));
   });
   return items;
@@ -331,16 +339,24 @@ function buildQueue(i){
     if (SENT[L.world]) q.push({t:"sentence", n:L.world});
     return q;
   }
-  L.new.forEach(g => q.push({t:"story", g}));
-  L.new.forEach(g => { if ((CATCH[g] || []).length >= 2) q.push({t:"catch", g}); });
-  for (let k = 0; k < 3; k++) q.push({t:"find", g: k < 2 ? L.new[k % L.new.length] : pick(knownG(i))});
-  if (i === 2) q.push({t:"sleep"});
-  const pr = shuffle(L.practice);
-  pr.slice(0, 3).forEach(sp => q.push({t:"slide", sp}));
-  if (pr.length >= 2) q.push({t:"findsyl", sp: pr[0]}, {t:"findsyl", sp: pr[1 % pr.length]});
+  const g = L.new[0], pr = L.practice || [];
+  q.push({t:"story", g});
+  if ((CATCH[g] || []).length >= 2) q.push({t:"catch", g});
+  q.push({t:"find", g}, {t:"find", g});
+  if (i > 0) q.push({t:"find", g: pick(knownG(i - 1))});
+  q.push({t:"find", g});
+  if (pr.length){
+    const cyc = k => pr[k % pr.length], sh = shuffle(pr);
+    q.push({t:"slide", sp: sh[0]}, {t:"slide", sp: cyc(1)}, {t:"slide", sp: sh[0]});
+    if (knownSyl(i).length >= 2){
+      q.push({t:"balloons", sp: sh[0]});
+      q.push({t:"slide", sp: cyc(2)}, {t:"feed", sp: sh[0]});
+      q.push({t:"findsyl", sp: cyc(1)}, {t:"slide", sp: cyc(3)}, {t:"balloons", sp: cyc(1)}, {t:"findsyl", sp: sh[0]});
+    } else q.push({t:"slide", sp: sh[0]}, {t:"slide", sp: sh[0]});
+  }
   L.wordObjs.slice(0, 4).forEach(w => q.push({t:"word", w:w.sp}));
   if (knownWords(i).length >= 3 && L.wordObjs.length) shuffle(L.wordObjs).slice(0, 2).forEach(w => q.push({t:"pick", w:w.sp}));
-  if (i > 0) q.push(...weightedOld(reviewItems(i), i < 4 ? 2 : 3));
+  if (i > 0) q.push(...weightedOld(reviewItems(i), 3));
   return q;
 }
 
@@ -756,12 +772,98 @@ ACT.sentence = async ({n}) => {
   await play("n_sentence"); if (!alive(e)) return;
   busy = false;
 };
+/* Balloons: pop every balloon that says the syllable */
+ACT.balloons = async ({sp}) => {
+  const e = newScreen("game");
+  const others = shuffle(knownSyl(S.ql).filter(x => sylAudio(x) !== sylAudio(sp)));
+  if (!others.length){ finishAct(); return; }
+  const items = shuffle([sp, sp, sp, others[0], others[1 % others.length], others[2 % others.length]]);
+  const cols = ["#ff7eb6", "#ffc23d", "#5ec8ff", "#8f6bff", "#2fbf71", "#ff8a5c"];
+  let left = 3, misses = 0, busy = true;
+  const say = () => { stopAll(); return play("syl_" + sylAudio(sp)); };
+  const sky = el("div", {class:"balloonsky"});
+  items.forEach((x, k) => {
+    const b = el("button", {class:"balloon", style:`--c:${cols[k]};left:${2 + k * 16.3}%;animation-delay:-${(k * 1.3) % 4}s`, "aria-label":"ballon"},
+      el("span", {class:"bl"}, spellEl(x)), el("i", {class:"str"}));
+    b.addEventListener("click", async () => {
+      if (busy || b.classList.contains("popped")) return;
+      if (sylAudio(x) === sylAudio(sp)){
+        b.classList.add("popped"); pop(); left--; busy = true;
+        await play("syl_" + sylAudio(sp)); if (!alive(e)) return;
+        if (!left){ score(misses === 0, "s:" + sp); mascot("jump"); chime(); await praise(); if (alive(e)) finishAct(); return; }
+        busy = false;
+      } else {
+        misses++; boop(); mascot("tilt"); b.classList.remove("wrong"); void b.offsetWidth; b.classList.add("wrong");
+        busy = true; await play("syl_" + sylAudio(x)); if (!alive(e)) return; await wait(250); await say(); if (alive(e)) busy = false;
+      }
+    });
+    sky.append(b);
+  });
+  const again = el("button", {class:"speak", "aria-label":"Réécouter", onclick:() => { if (!busy) say(); }}, "🔊");
+  shell(el("div", {class:"stage"}, el("p", {class:"prompt"}, "Éclate tous les ballons qui disent…"), again, sky));
+  await wait(300); if (!alive(e)) return;
+  await play("n_balloons"); if (!alive(e)) return;
+  await say(); if (alive(e)) busy = false;
+};
+
+/* Feed Pistache: drag (or tap) the syllable cookie he asks for, 3 rounds */
+ACT.feed = async ({sp}) => {
+  const e = newScreen("game");
+  const pool = knownSyl(S.ql);
+  if (pool.length < 2){ finishAct(); return; }
+  const targets = [sp, ...shuffle(pool.filter(x => x !== sp)).slice(0, 1), sp];
+  let round = 0, misses = 0, busy = true, target = null;
+  const mouth = el("div", {class:"bigdragon"}, img(MASCOT));
+  const plate = el("div", {class:"plate"});
+  const say = () => { stopAll(); return play("syl_" + sylAudio(target)); };
+  async function eat(c, x){
+    busy = true;
+    if (sylAudio(x) === sylAudio(target)){
+      const m = mouth.getBoundingClientRect(), r = c.getBoundingClientRect();
+      c.style.transform = `translate(${m.left + m.width / 2 - r.left - r.width / 2}px,${m.top + m.height * .4 - r.top - r.height / 2}px) scale(.2)`;
+      c.classList.add("eaten"); mouth.classList.remove("munch"); void mouth.offsetWidth; mouth.classList.add("munch"); pop();
+      await play("syl_" + sylAudio(x)); if (!alive(e)) return; chime();
+      round++;
+      if (round >= targets.length){ score(misses === 0, "s:" + sp); mascot("jump"); await praise(); if (alive(e)) finishAct(); return; }
+      await wait(300); if (alive(e)) setRound();
+    } else {
+      misses++; boop(); c.style.transform = ""; c.classList.remove("wrong"); void c.offsetWidth; c.classList.add("wrong");
+      await play("syl_" + sylAudio(x)); if (!alive(e)) return; await wait(250); await say(); if (alive(e)) busy = false;
+    }
+  }
+  function cookie(x){
+    const c = el("button", {class:"cookie", "aria-label":"biscuit"}, spellEl(x));
+    let sx = 0, sy = 0, moved = false, down = false;
+    c.addEventListener("pointerdown", ev => { if (busy) return; down = true; moved = false; sx = ev.clientX; sy = ev.clientY; try { c.setPointerCapture(ev.pointerId); } catch(_){} c.classList.add("drag"); });
+    c.addEventListener("pointermove", ev => { if (!down) return; const dx = ev.clientX - sx, dy = ev.clientY - sy; if (Math.hypot(dx, dy) > 8) moved = true; c.style.transform = `translate(${dx}px,${dy}px) scale(1.1)`; });
+    c.addEventListener("pointerup", () => {
+      if (!down) return; down = false; c.classList.remove("drag");
+      const m = mouth.getBoundingClientRect(), r = c.getBoundingClientRect();
+      const near = Math.hypot((r.left + r.width / 2) - (m.left + m.width / 2), (r.top + r.height / 2) - (m.top + m.height * .45)) < m.width * .7;
+      if (!moved || near) eat(c, x); else c.style.transform = "";
+    });
+    c.addEventListener("pointercancel", () => { down = false; c.style.transform = ""; c.classList.remove("drag"); });
+    return c;
+  }
+  async function setRound(){
+    target = targets[round];
+    const opts = shuffle([target, ...shuffle(pool.filter(x => sylAudio(x) !== sylAudio(target))).slice(0, 2)]);
+    plate.replaceChildren(...opts.map(cookie));
+    busy = true; await wait(200); await say(); if (alive(e)) busy = false;
+  }
+  const again = el("button", {class:"speak", "aria-label":"Réécouter", onclick:() => { if (!busy) say(); }}, "🔊");
+  shell(el("div", {class:"stage feedstage"}, el("p", {class:"prompt"}, "Pistache a faim ! Donne-lui…"), again, mouth, plate), {noMascot:true});
+  await wait(300); if (!alive(e)) return;
+  await play("n_feed"); if (!alive(e)) return;
+  setRound();
+};
+
 function lessonDone(){
   newScreen("reward");
   const i = S.ql, L = LESSONS[i];
   const ratio = S.tally.n ? S.tally.ok / S.tally.n : 1;
   const stars = ratio >= .9 ? 3 : ratio >= .75 ? 2 : 1;
-  const passed = ratio >= .6;
+  const passed = ratio >= .75;
   S.stars[i] = Math.max(S.stars[i] || 0, stars);
   if (passed && S.cur === i) S.cur = i + 1;
   S.q = null; S.ql = -1; S.qi = 0;
@@ -893,7 +995,7 @@ function showParent(){
   app.replaceChildren(el("div", {class:"parent"},
     el("div", {class:"top"}, rbtn("🗺️", "Retour", showMap), el("div", {class:"hello"}, "Espace parents")),
     el("div", {class:"pcard"}, el("h2", {}, "Progrès"),
-      el("p", {}, `Leçon ${Math.min(S.cur + 1, LESSONS.length)} sur ${LESSONS.length}, ${done} leçons faites, ${S.zoo.length} mots lus. Une leçon passe à la suivante si Lia réussit au moins 60 % du premier coup.`),
+      el("p", {}, `Leçon ${Math.min(S.cur + 1, LESSONS.length)} sur ${LESSONS.length}, ${done} leçons faites, ${S.zoo.length} mots lus. Une leçon passe à la suivante si Lia réussit au moins 75 % du premier coup. Sinon elle refait la leçon.`),
       el("p", {}, "Toucher une leçon pour y aller directement."),
       el("div", {class:"lgrid"}, LESSONS.map((L, i) => el("button", {class:(S.stars[i] != null ? "done" : "") + (i === S.cur ? " now" : ""),
         onclick:() => { S.cur = i; S.q = null; S.ql = -1; save(); showParent(); }}, L.isBoss ? "★" + (L.world + 1) : L.new.join(" ")))),

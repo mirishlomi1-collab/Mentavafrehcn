@@ -246,3 +246,26 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 .tapdots span{width:30px;height:30px;border-radius:50%;background:#fff;border:4px solid #c9bfe8;transition:transform .2s,background .2s}
 .tapdots span.on{background:var(--gold);border-color:var(--gold-d);transform:scale(1.2)}
 @media (prefers-reduced-motion:reduce){.taphand{animation:none}}
+
+/* ---------- v7 games ---------- */
+.balloonsky{position:relative;width:min(94vw,960px);height:min(58vh,480px)}
+.balloon{position:absolute;bottom:0;width:clamp(110px,14vw,150px);aspect-ratio:.82;border-radius:50% 50% 48% 48%;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.75) 0 10%,transparent 32%),var(--c);box-shadow:inset -10px -14px 20px rgba(0,0,0,.14),0 10px 20px rgba(43,35,80,.15);display:grid;place-items:center;animation:rise 4s ease-in-out infinite alternate;transition:opacity .2s,transform .2s}
+.balloon .bl{background:rgba(255,255,255,.92);border-radius:18px;padding:2px 10px;font-size:clamp(36px,5vw,54px);line-height:1.1}
+.balloon .str{position:absolute;top:100%;left:50%;width:2px;height:60px;background:#8a84a8}
+.balloon::after{content:"";position:absolute;top:99%;left:50%;margin-left:-7px;border:7px solid transparent;border-bottom:10px solid var(--c)}
+.balloon.popped{animation:none;transform:scale(1.5);opacity:0;pointer-events:none}
+.balloon.wrong{animation:shake .4s ease}
+@keyframes rise{from{transform:translateY(0) rotate(-3deg)}to{transform:translateY(-40%) rotate(3deg)}}
+@keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+.feedstage{gap:10px}
+.bigdragon{width:clamp(200px,28vw,280px);aspect-ratio:1;position:relative}
+.bigdragon img{width:100%;height:100%;object-fit:contain}
+.bigdragon.munch{animation:munch .6s ease}
+@keyframes munch{20%{transform:scale(1.12,.9)}40%{transform:scale(.95,1.08)}60%{transform:scale(1.08,.94)}}
+.plate{display:flex;gap:clamp(16px,3vw,36px);justify-content:center;min-height:150px}
+.cookie{width:clamp(120px,15vw,150px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 30% 30%,#f7cf86,#d99a4e);box-shadow:inset 0 0 0 8px rgba(160,95,30,.25),0 8px 0 #b77a36;display:grid;place-items:center;font-size:clamp(40px,5.4vw,58px);touch-action:none;transition:transform .35s ease,opacity .35s}
+.cookie>span{background:rgba(255,255,255,.9);border-radius:16px;padding:0 10px}
+.cookie.drag{transition:none;z-index:5}
+.cookie.eaten{opacity:0}
+.cookie.wrong{animation:shake .4s ease}
+@media (prefers-reduced-motion:reduce){.balloon{animation:none}}
