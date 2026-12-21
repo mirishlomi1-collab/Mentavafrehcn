@@ -237,3 +237,12 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 .funny .side{width:34%;height:44%;animation:wob 1.2s .3s ease-in-out infinite}
 @keyframes wob{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg) translateY(-6px)}}
 @media (prefers-reduced-motion:reduce){.funny .rider2,.funny .side,.sfinger{animation:none}}
+
+/* story: tap 3 times, with visible progress */
+.tapwrap{position:relative;display:inline-block}
+.taphand{position:absolute;right:-30px;bottom:-34px;font-size:64px;pointer-events:none;animation:tapgo 1s ease-in-out infinite}
+@keyframes tapgo{50%{transform:translate(-14px,-14px) scale(.9)}}
+.tapdots{display:flex;gap:14px;justify-content:center;margin-top:18px}
+.tapdots span{width:30px;height:30px;border-radius:50%;background:#fff;border:4px solid #c9bfe8;transition:transform .2s,background .2s}
+.tapdots span.on{background:var(--gold);border-color:var(--gold-d);transform:scale(1.2)}
+@media (prefers-reduced-motion:reduce){.taphand{animation:none}}

@@ -12,7 +12,7 @@ sent = json.load(open(os.path.join(HERE,'sentences.json')))
 # ---- narration texts
 narr = {k: v[1] for k, v in json.load(open(os.path.join(HERE,'spec4.json'))).items()}
 narr.update({k: v[1] for k, v in json.load(open(os.path.join(HERE,'spec5.json'))).items()})
-narr.update({"n_sentence": "Une phrase rigolote ! Touche chaque mot, et lis-le.", "n_funny": "Ha ha ha ! C'est rigolo !"})
+narr.update({"n_sentence": "Une phrase rigolote ! Touche chaque mot, et lis-le.", "n_funny": "Ha ha ha ! C'est rigolo !", "n_tap3": "À toi ! Touche la lettre trois fois."})
 for i, x in enumerate(sent):
     narr[f"sen_{i}"] = x["text"]
     for j, w in enumerate(x["words"]):

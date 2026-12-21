@@ -383,26 +383,30 @@ ACT.story = async ({g}) => {
   const st = STORY[g] || [null, null, null];
   const [pic, cap, gw] = st;
   const letter = el("button", {class:"bigletter", "aria-label":"lettre " + g}, gEl(g));
+  const dots = el("div", {class:"tapdots"}, [0,1,2].map(() => el("span")));
+  const hand = el("div", {class:"taphand", "aria-hidden":"true", hidden:true}, "👆");
   const echo = el("div", {class:"echo"}, [0,1,2].map(() => el("span", {}, gEl(g))));
   const frame = el("div", {class:"frame"}, pic ? img(pic) : null, echo);
-  const card = el("div", {class:"story"}, frame, el("div", {class:"right-col"}, el("p", {class:"caption"}, cap || ""), letter));
-  shell(el("div", {class:"stage"}, el("p", {class:"prompt"}, LESSONS[S.ql].world === 0 && S.ql < 3 ? "On révise !" : "Un nouveau son !"), card));
-  let taps = 0, busy = true;
-  const sound = async () => { letter.classList.add("sounding"); echo.classList.add("go"); await play("snd_" + g, {rate: rate()}); letter.classList.remove("sounding"); echo.classList.remove("go"); };
+  const card = el("div", {class:"story"}, frame, el("div", {class:"right-col"}, el("p", {class:"caption"}, cap || ""), el("div", {class:"tapwrap"}, letter, hand), dots));
+  shell(el("div", {class:"stage"}, el("p", {class:"prompt"}, "Un nouveau son ! Touche la lettre 3 fois."), card));
+  let taps = 0, sounding = false, intro = true;
+  const ready = () => { letter.classList.add("next"); hand.hidden = false; };
+  const sound = async () => { sounding = true; letter.classList.add("sounding"); echo.classList.add("go"); await play("snd_" + g, {rate: rate()}); letter.classList.remove("sounding"); echo.classList.remove("go"); sounding = false; };
   letter.addEventListener("click", async () => {
-    if (busy) return; busy = true; taps++; letter.classList.remove("next");
+    if (sounding) return;
+    if (intro){ intro = false; stopAll(); }   // a tap during the intro counts: never ignore her
+    taps++; dots.children[taps - 1].classList.add("on"); letter.classList.remove("next"); hand.hidden = true; pop();
     await sound(); if (!alive(e)) return;
     if (taps >= 3){ mascot("jump"); chime(); score(true); await praise(); if (alive(e)) finishAct(); }
-    else { busy = false; letter.classList.add("next"); }
+    else ready();
   });
-  await wait(300); if (!alive(e)) return;
-  if (firstTime("story")){ await play("n_new"); if (!alive(e)) return; }
-  if (g.length > 1 && !isPair(g) && g !== "é" && g !== "è"){ await play("n_team"); if (!alive(e)) return; await wait(150); }
+  await wait(300); if (!alive(e) || !intro) return;
+  if (g.length > 1 && !isPair(g) && g !== "é" && g !== "è"){ await play("n_team"); if (!alive(e) || !intro) return; await wait(150); }
   if (cap) await play("st_" + g); else if (gw) await play("gw_" + gw);
-  if (!alive(e)) return; await wait(150);
-  await sound(); if (!alive(e)) return;
-  await wait(200); await play("n_tapletter"); if (!alive(e)) return;
-  letter.classList.add("next"); busy = false;
+  if (!alive(e) || !intro) return; await wait(150);
+  await sound(); if (!alive(e) || !intro) return;
+  await wait(200); await play("n_tap3"); if (!alive(e) || !intro) return;
+  intro = false; ready();
 };
 
 ACT.catch = async ({g}) => {
