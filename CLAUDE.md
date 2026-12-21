@@ -36,6 +36,12 @@ Spelling notation in src/curriculum.py: (xx) letter team, [x] silent letter, - s
 - Saved progress is migrated from v5 lesson numbers (OLDMAP).
 - Funny sentences rewritten without silent letters ("Le lion a ri sur le vélo !").
 
+## v8 (2026-12-21): tracing, colouring, rescue-pup stories
+- Tracing (ACT.trace, right after each new letter's story): she paints the letter with a finger, the sound plays while she paints, done at 80% coverage.
+- Colour by syllable (ACT.color, near the end of lessons once 4+ syllables are known): drawings in src/art8.js (police/fire/pilot rescue pups in Paw Patrol colours, elephant, dragon). Each colour is a crayon that says a syllable.
+- Rescue-pup stories (ACT.tale, end of each boss lesson from world 2): src/tales.json, Denise reads, Lia reads the missing word (2 choices), the picture follows her choice.
+- Pups are original lookalikes (no names/logos, the site is public). Parent page "Les chiots sauveteurs" lets Miri use photos of Lia's own toys instead (IndexedDB, this iPad only).
+
 ## Lessons learned
 - Never use synthesized isolated phonemes; real recordings only (Miri is a native speaker).
 - GCompris word recordings include the article ("un loup"), used on the picture reveal.

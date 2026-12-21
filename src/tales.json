@@ -1,0 +1,37 @@
+[null,
+ {"title":"Mission dans la forêt !","pup":"policier","pages":[
+  {"text":"Le chiot policier monte sur le ___ !","opts":["la-ma","mur"],"pics":["lama","wall"]},
+  {"text":"Dans la forêt, il trouve un gros ___.","opts":["(ou)rs","os"],"pics":["bear","bone"]},
+  {"text":"L'ours est coincé derrière un ___.","opts":["mur","la-ma"],"pics":["wall","lama"]},
+  {"text":"Le chiot lui donne un ___. Mission réussie !","opts":["os","rô-ti"],"pics":["bone","roast"]}]},
+ {"title":"Mission à la ferme !","pup":"pompier","pages":[
+  {"text":"Le chiot pompier arrive à la ferme sur un ___.","opts":["(ch)e-val","la-ma"],"pics":["horse","lama"]},
+  {"text":"Le fermier a perdu son ___ !","opts":["(ch)(ou)","(ch)e-val"],"pics":["cabbage","horse"]},
+  {"text":"Le chiot le trouve sous une ___.","opts":["f(ou)r-mi","mo-to"],"pics":["ant","motorcycle"]},
+  {"text":"Pour réparer la barrière, il prend une ___.","opts":["vis","mo-to"],"pics":["screw","motorcycle"]}]},
+ {"title":"Mission dans la savane !","pup":"pilote","pages":[
+  {"text":"Le chiot pilote vole au-dessus de la savane. Il voit un ___.","opts":["li-(on)","m(ou)-t(on)"],"pics":["lion","sheep"]},
+  {"text":"Le lion a faim. Le chiot lui apporte un ___.","opts":["me-l(on)","sa-v(on)"],"pics":["melon","soap"]},
+  {"text":"Oh, le lion est tout sale ! Vite, du ___ !","opts":["sa-v(on)","me-l(on)"],"pics":["soap","melon"]},
+  {"text":"Le lion tout propre repart sur un ___.","opts":["vé-lo","(ch)e-val"],"pics":["bike","horse"]}]},
+ {"title":"Mission dans la jungle !","pup":"policier","pages":[
+  {"text":"Dans la jungle, le chiot policier entend pleurer un bébé ___.","opts":["p(an)-da","li-(on)"],"pics":["panda","lion"]},
+  {"text":"Le bébé cherche sa ___ !","opts":["ma-m(an)","mo-to"],"pics":["mom","motorcycle"]},
+  {"text":"Le chiot lui donne un ___ pour le consoler.","opts":["bi-be-r(on)","b(on)-b(on)"],"pics":["baby_bottle","candy"]},
+  {"text":"Voilà maman panda ! Elle porte un joli ___.","opts":["bi-j(ou)","p(an)-ta-l(on)"],"pics":["jewel","pants"]}]},
+ {"title":"Mission au zoo !","pup":"pompier","pages":[
+  {"text":"Au zoo, le chiot pompier rencontre un ___.","opts":["co-(ch)(on)","r(oi)"],"pics":["pig","king"]},
+  {"text":"Le cochon a renversé son ___ !","opts":["ca-fé","bi-be-r(on)"],"pics":["coffee","baby_bottle"]},
+  {"text":"Le ___ du zoo arrive en courant.","opts":["r(oi)","p(an)-da"],"pics":["king","panda"]},
+  {"text":"Pour fêter ça, tout le monde mange un ___.","opts":["b(on)-b(on)","me-l(on)"],"pics":["candy","melon"]}]},
+ {"title":"Mission à la montagne !","pup":"pilote","pages":[
+  {"text":"Sur la montagne, le chiot pilote voit un ___ qui a froid.","opts":["la-p(in)","(ch)a-m(eau)"],"pics":["rabbit","camel"]},
+  {"text":"Il lui apporte un ___ tout chaud.","opts":["(ch)a-p(eau)","ba-t(eau)"],"pics":["hat","ship"]},
+  {"text":"Ils font un petit ___ pour se réchauffer.","opts":["f(eu)","j(eu)"],"pics":["fire","game"]},
+  {"text":"Et pour finir, un grand ___ !","opts":["gâ-t(eau)","ca-d(eau)"],"pics":["cake","gift"]}]},
+ {"title":"Mission au volcan !","pup":"pompier","pages":[
+  {"text":"Au volcan, les chiots entendent un grand bruit. C'est un ___ !","opts":["dra-g(on)","co-(ch)(on)"],"pics":["dragon","pig"]},
+  {"text":"Le dragon est tombé dans un ___.","opts":["tr(ou)","ba-t(eau)"],"pics":["hole","ship"]},
+  {"text":"Les chiots le sauvent. Il leur offre une ___.","opts":["fl(eu)r","mo-to"],"pics":["flower","motorcycle"]},
+  {"text":"Puis il les emmène voler jusqu'au ___ !","opts":["jar-d(in)","m(ou)-l(in)"],"pics":["garden","mill"]}]}
+]

@@ -3,6 +3,7 @@
 const DATA = /*DATA*/;
 const {WORLDS, LESSONS, STORY, CATCH, FALLBACK, OLDMAP} = DATA;
 const SENT = /*SENT*/;
+const TALES = /*TALES*/;
 
 /* ================= spelling helpers ================= */
 const VSOUND = {a:"a",â:"a",e:"e",i:"i",î:"i",o:"o",ô:"o",au:"o",eau:"o",u:"u",û:"u",é:"é",è:"è",ê:"è",ou:"ou",on:"on",an:"an",in:"in",oi:"oi",eu:"eu"};
@@ -337,10 +338,11 @@ function buildQueue(i){
     if (knownWords(i).length >= 3) shuffle(words).slice(0, 2).forEach(w => q.push({t:"pick", w:w.sp}));
     q.push({t:"boss", w:L.bossWord.sp});
     if (SENT[L.world]) q.push({t:"sentence", n:L.world});
+    if (TALES[L.world]) q.push({t:"tale", n:L.world});
     return q;
   }
   const g = L.new[0], pr = L.practice || [];
-  q.push({t:"story", g});
+  q.push({t:"story", g}, {t:"trace", g});
   if ((CATCH[g] || []).length >= 2) q.push({t:"catch", g});
   q.push({t:"find", g}, {t:"find", g});
   if (i > 0) q.push({t:"find", g: pick(knownG(i - 1))});
@@ -354,6 +356,7 @@ function buildQueue(i){
       q.push({t:"findsyl", sp: cyc(1)}, {t:"slide", sp: cyc(3)}, {t:"balloons", sp: cyc(1)}, {t:"findsyl", sp: sh[0]});
     } else q.push({t:"slide", sp: sh[0]}, {t:"slide", sp: sh[0]});
   }
+  if (knownSyl(i).length >= 4){ const arts = ["policier", "elephant", "pompier", "dragon", "pilote"]; q.push({t:"color", art: arts[i % arts.length]}); }
   L.wordObjs.slice(0, 4).forEach(w => q.push({t:"word", w:w.sp}));
   if (knownWords(i).length >= 3 && L.wordObjs.length) shuffle(L.wordObjs).slice(0, 2).forEach(w => q.push({t:"pick", w:w.sp}));
   if (i > 0) q.push(...weightedOld(reviewItems(i), 3));
@@ -858,6 +861,215 @@ ACT.feed = async ({sp}) => {
   setRound();
 };
 
+/* Tracing: paint the new letter with a finger; the sound plays while she paints */
+ACT.trace = async ({g}) => {
+  const e = newScreen("game");
+  try { await document.fonts.load("700 200px Andika"); } catch(_){}
+  if (!alive(e)) return;
+  const cv = el("canvas", {class:"tracecv"});
+  const stars = el("div", {class:"tracestars"});
+  shell(el("div", {class:"stage"}, el("p", {class:"prompt"}, "Avec ton doigt, colorie la lettre !"), el("div", {class:"tracebox"}, cv, stars)));
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = Math.min(innerWidth * .86, 620), H = Math.min(innerHeight * .56, 440);
+  cv.style.width = W + "px"; cv.style.height = H + "px"; cv.width = W * dpr; cv.height = H * dpr;
+  const c = cv.getContext("2d"); c.scale(dpr, dpr);
+  const mk = () => { const x = document.createElement("canvas"); x.width = W * dpr; x.height = H * dpr; const k = x.getContext("2d"); k.scale(dpr, dpr); return [x, k]; };
+  const [mask, mk2] = mk(), [paint, pk] = mk(), [tmp, tk] = mk();
+  let size = H * .95;
+  const font = s => `700 ${s}px Andika, sans-serif`;
+  mk2.font = font(size); const tw = mk2.measureText(g).width; if (tw > W * .9) size *= W * .9 / tw;
+  const glyph = (k, fill, stroke) => { k.font = font(size); k.textAlign = "center"; k.textBaseline = "middle"; if (fill){ k.fillStyle = fill; k.fillText(g, W / 2, H * .52); } if (stroke){ k.setLineDash([10, 12]); k.lineWidth = 4; k.strokeStyle = stroke; k.strokeText(g, W / 2, H * .52); } };
+  glyph(mk2, "#000");
+  // target points inside the letter
+  const data = mk2.getImageData(0, 0, mask.width, mask.height).data, pts = [], step = 9;
+  for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step){ if (data[(Math.round(y * dpr) * mask.width + Math.round(x * dpr)) * 4 + 3] > 128) pts.push([x, y, false]); }
+  const brush = Math.max(22, size * .075);
+  const cols = ["#e5484d", "#ffc23d", "#2fbf71", "#2f6fe4", "#8f6bff", "#ff7eb6"];
+  let hue = 0, covered = 0, done = false, down = false, last = null, playingH = null;
+  function draw(){
+    c.clearRect(0, 0, W, H);
+    glyph(c, "#efe9ff", "#b7a8e6");
+    tk.clearRect(0, 0, W, H); tk.globalCompositeOperation = "source-over"; tk.drawImage(mask, 0, 0, W, H);
+    tk.globalCompositeOperation = "source-in"; tk.drawImage(paint, 0, 0, W, H); tk.globalCompositeOperation = "source-over";
+    c.drawImage(tmp, 0, 0, W, H);
+  }
+  draw();
+  const pos = ev => { const r = cv.getBoundingClientRect(); return [(ev.clientX - r.left) * W / r.width, (ev.clientY - r.top) * H / r.height]; };
+  function dab(x, y){
+    pk.fillStyle = cols[Math.floor(hue) % cols.length]; hue += .04;
+    const steps = last ? Math.max(1, Math.ceil(Math.hypot(x - last[0], y - last[1]) / (brush / 3))) : 1;
+    for (let s = 1; s <= steps; s++){
+      const px = last ? last[0] + (x - last[0]) * s / steps : x, py = last ? last[1] + (y - last[1]) * s / steps : y;
+      pk.beginPath(); pk.arc(px, py, brush, 0, 7); pk.fill();
+      pts.forEach(p => { if (!p[2] && (p[0] - px) ** 2 + (p[1] - py) ** 2 < brush * brush){ p[2] = true; covered++; } });
+    }
+    last = [x, y]; draw();
+    if (!done && covered >= pts.length * .8) finish();
+  }
+  function sing(){ if (playingH && !playingH.stopped) return; buffer("snd_" + g).then(b => { if (b && down && !done) playingH = startBuf(b, {rate: rate()}); }); }
+  cv.addEventListener("pointerdown", ev => { if (done) return; down = true; last = null; try { cv.setPointerCapture(ev.pointerId); } catch(_){} sing(); dab(...pos(ev)); });
+  cv.addEventListener("pointermove", ev => { if (!down || done) return; dab(...pos(ev)); sing(); });
+  const up = () => { down = false; last = null; };
+  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+  async function finish(){
+    done = true; down = false;
+    pk.fillStyle = "#ffc23d"; pts.forEach(p => { if (!p[2]){ pk.beginPath(); pk.arc(p[0], p[1], step, 0, 7); pk.fill(); } }); draw();
+    stars.append(...Array.from({length:10}, (_, i) => el("span", {style:`left:${8 + Math.random() * 84}%;top:${10 + Math.random() * 70}%;animation-delay:${i * .07}s`}, "✨")));
+    stopAll(); chime(); mascot("jump"); score(true);
+    await play("snd_" + g, {rate: rate()}); if (!alive(e)) return;
+    await praise(); await wait(300); if (alive(e)) finishAct();
+  }
+  await wait(300); if (!alive(e)) return;
+  await play("n_trace"); if (!alive(e)) return;
+  await play("snd_" + g, {rate: rate()});
+};
+
+/* ================= v8 art: rescue pups + colouring pictures ================= */
+// Each drawing: viewBox, regions [{c: colour name, s: svg shape}], top: svg drawn above (eyes, lines).
+const INK = "#2b2350";
+const COLS = {bleu:"#2f6fe4", rouge:"#e5484d", jaune:"#ffc23d", marron:"#b5743a", rose:"#ff7eb6", vert:"#2fbf71", gris:"#9aa3b5", orange:"#ff9a3c", violet:"#8f6bff", beige:"#f3d9a8"};
+const PUPS = {
+  policier: {hat:"bleu", body:"marron", trim:"jaune"},
+  pompier: {hat:"rouge", body:"gris", trim:"jaune"},
+  pilote: {hat:"rose", body:"beige", trim:"bleu"},
+};
+function pupArt(kind){
+  const P = PUPS[kind];
+  const hat = kind === "policier"
+    ? [`<path d="M44 74 Q100 18 156 74 Z"/>`, `<path d="M36 80 Q100 62 164 80 Q156 94 100 88 Q44 94 36 80 Z"/>`]
+    : kind === "pompier"
+    ? [`<path d="M40 80 Q100 2 160 80 Z"/>`, `<path d="M26 84 Q100 66 174 84 Q170 96 100 92 Q30 96 26 84 Z"/>`]
+    : [`<path d="M42 84 Q100 14 158 84 Q100 70 42 84 Z"/>`];
+  const badge = kind === "policier" ? `<circle cx="100" cy="52" r="11"/>` : kind === "pompier" ? `<path d="M100 30 L112 42 L108 58 L92 58 L88 42 Z"/>` : `<path d="M66 58 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0 M108 58 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0"/>`;
+  return {vb:"0 0 200 210", regions:[
+    {c:P.body, g:"b", lx:40, ly:112, s:`<ellipse cx="46" cy="96" rx="18" ry="34" transform="rotate(20 46 96)"/>`},
+    {c:P.body, g:"b", lx:160, ly:112, s:`<ellipse cx="154" cy="96" rx="18" ry="34" transform="rotate(-20 154 96)"/>`},
+    {c:P.trim, s:`<path d="M58 168 Q100 186 142 168 L146 182 Q100 202 54 182 Z"/>`},
+    {c:P.body, g:"b", nolab:true, s:`<circle cx="100" cy="112" r="58"/>`},
+    {c:"beige", s:`<ellipse cx="100" cy="138" rx="34" ry="25"/>`, fixed:true},
+    ...hat.map((s, i) => ({c:P.hat, g:"h", nolab:i > 0, lx:70, ly:64, s})),
+    {c:P.trim, s:badge, fixed:true},
+  ], top:`<ellipse cx="100" cy="126" rx="11" ry="8" fill="${INK}"/><circle cx="78" cy="106" r="8" fill="${INK}"/><circle cx="122" cy="106" r="8" fill="${INK}"/><circle cx="81" cy="103" r="2.5" fill="#fff"/><circle cx="125" cy="103" r="2.5" fill="#fff"/><path d="M86 146 Q100 156 114 146" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`};
+}
+const ART = {
+  elephant: {vb:"0 0 400 300", regions:[
+    {c:"gris", lx:280, ly:150, s:`<ellipse cx="225" cy="165" rx="125" ry="80"/>`},
+    {c:"gris", s:`<rect x="140" y="205" width="44" height="70" rx="14"/>`},
+    {c:"gris", s:`<rect x="262" y="205" width="44" height="70" rx="14"/>`},
+    {c:"gris", s:`<path d="M80 140 Q40 205 62 258 Q78 272 92 258 Q78 210 108 165 Z"/>`},
+    {c:"gris", lx:84, ly:150, s:`<circle cx="115" cy="118" r="66"/>`},
+    {c:"rose", s:`<ellipse cx="158" cy="118" rx="42" ry="56"/>`},
+    {c:"rouge", s:`<path d="M175 80 Q225 40 275 80 Q225 96 175 80 Z"/>`},
+  ], top:`<circle cx="92" cy="104" r="8" fill="${INK}"/><circle cx="95" cy="101" r="2.5" fill="#fff"/><path d="M350 160 Q372 176 366 196" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>`},
+  dragon: {vb:"0 0 400 300", regions:[
+    {c:"violet", lx:262, ly:95, s:`<path d="M205 140 Q215 40 300 30 Q282 62 312 74 Q284 96 306 118 Q260 112 205 140 Z"/>`},
+    {c:"vert", s:`<path d="M280 210 Q360 230 380 170 Q370 220 300 240 Z"/>`},
+    {c:"vert", lx:285, ly:180, s:`<ellipse cx="230" cy="190" rx="85" ry="62"/>`},
+    {c:"jaune", s:`<ellipse cx="215" cy="205" rx="48" ry="38"/>`},
+    {c:"vert", s:`<circle cx="120" cy="115" r="58"/>`},
+    {c:"orange", s:`<path d="M95 62 L105 30 L120 58 L135 28 L142 64 Z"/>`},
+    {c:"orange", s:`<path d="M60 130 Q20 120 10 140 Q30 150 60 145 Z"/>`},
+  ], top:`<circle cx="105" cy="102" r="9" fill="${INK}"/><circle cx="108" cy="99" r="3" fill="#fff"/><path d="M92 140 Q118 156 146 138" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>`},
+  policier: pupArt("policier"), pompier: pupArt("pompier"), pilote: pupArt("pilote"),
+};
+function artSVG(key, colourAll){
+  const A = ART[key];
+  const root = svg("svg", {viewBox:A.vb, class:"art"});
+  root.innerHTML = A.regions.map((r, i) => r.s.replace(/^<(\w+)/, `<$1 class="z${r.fixed || colourAll ? " on" : ""}" data-i="${i}" fill="${r.fixed || colourAll ? COLS[r.c] : "#fff"}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"`)).join("") + A.top;
+  return root;
+}
+/* parent photos for the pups (IndexedDB, this iPad only) */
+const PHOTOS = {};
+async function loadPhotos(){ const all = await recAll(); Object.entries(all).forEach(([k, blob]) => { if (k.startsWith("photo_")) PHOTOS[k.slice(6)] = URL.createObjectURL(blob); }); }
+function pupEl(kind, cls){
+  if (PHOTOS[kind]) return el("img", {src:PHOTOS[kind], class:(cls || "") + " photo", alt:"", draggable:"false"});
+  const s = artSVG(kind, true); if (cls) s.classList.add(cls); return s;
+}
+
+/* Colour by syllable: each colour is a crayon that says a syllable; paint the parts marked with it */
+ACT.color = async ({art}) => {
+  const e = newScreen("game");
+  const A = ART[art]; if (!A){ finishAct(); return; }
+  const cnames = [...new Set(A.regions.filter(r => !r.fixed).map(r => r.c))];
+  const L = LESSONS[S.ql], fresh = shuffle(L.practice || []), pool = shuffle(knownSyl(S.ql).filter(x => !fresh.includes(x)));
+  const syls = []; [...fresh, ...pool].forEach(x => { if (syls.length < cnames.length && !syls.some(y => sylAudio(y) === sylAudio(x))) syls.push(x); });
+  if (syls.length < cnames.length){ finishAct(); return; }
+  const sylOf = {}; cnames.forEach((c, i) => sylOf[c] = syls[i]);
+  const pic = artSVG(art, false);
+  let sel = null, left = 0, misses = 0, busy = true;
+  // label every region with its syllable
+  const labels = svg("g", {class:"zl"}); pic.append(labels);
+  const crayons = cnames.map(c => {
+    const b = el("button", {class:"crayon", style:`--c:${COLS[c]}`, "aria-label":"crayon"}, el("span", {}, spellEl(sylOf[c])));
+    b.addEventListener("click", () => { if (busy) return; sel = c; crayons.forEach(x => x.classList.toggle("sel", x === b)); stopAll(); play("syl_" + sylAudio(sylOf[c])); });
+    return b;
+  });
+  shell(el("div", {class:"stage colorstage"}, el("p", {class:"prompt"}, "Prends un crayon, et colorie les bonnes parties !"),
+    el("div", {class:"colorrow"}, el("div", {class:"artbox"}, pic), el("div", {class:"crayons"}, crayons))));
+  requestAnimationFrame(() => {
+    const zs = [...pic.querySelectorAll(".z:not(.on)")];
+    const groupOf = z => { const r = A.regions[+z.dataset.i]; return r.g ? zs.filter(y => A.regions[+y.dataset.i].g === r.g) : [z]; };
+    const groups = new Set();
+    zs.forEach(z => {
+      const r = A.regions[+z.dataset.i], bb = z.getBBox();
+      const key = r.g || "z" + z.dataset.i; if (!groups.has(key)){ groups.add(key); left++; }
+      let t = null;
+      if (!r.nolab){
+        t = svg("text", {x: r.lx != null ? r.lx : bb.x + bb.width / 2, y: r.ly != null ? r.ly : bb.y + bb.height / 2, class:"zt", "text-anchor":"middle", "dominant-baseline":"central"});
+        t.textContent = plainWord(sylOf[r.c]); labels.append(t);
+      }
+      z._label = t;
+      z.addEventListener("click", async () => {
+        if (busy || z.classList.contains("on")) return;
+        const grp = groupOf(z);
+        if (!sel){ stopAll(); play("syl_" + sylAudio(sylOf[r.c])); crayons.forEach(x => { x.classList.remove("wiggle"); void x.offsetWidth; x.classList.add("wiggle"); }); return; }
+        if (sel === r.c){
+          grp.forEach(y => { y.classList.add("on"); y.setAttribute("fill", COLS[r.c]); if (y._label) y._label.classList.add("gone"); }); pop(); left--;
+          if (!left){ busy = true; score(misses === 0, "s:" + sylOf[r.c]); confetti(); chime(); mascot("jump"); pic.classList.add("done"); await praise(); await wait(900); if (alive(e)) finishAct(); }
+        } else { misses++; boop(); z.classList.remove("nope"); void z.getBBox(); z.classList.add("nope"); stopAll(); await play("syl_" + sylAudio(sylOf[r.c])); }
+      });
+    });
+  });
+  await wait(300); if (!alive(e)) return;
+  await play("n_color"); if (!alive(e)) return;
+  busy = false;
+};
+
+/* Rescue-pup stories: Denise reads, Lia reads the missing word (2 choices), the picture follows her choice */
+ACT.tale = async ({n}) => {
+  const T = TALES[n]; if (!T){ finishAct(); return; }
+  let page = 0;
+  const showPage = async () => {
+    const e = newScreen("game");
+    const P = T.pages[page];
+    const slot = el("div", {class:"taleslot"}, el("div", {class:"q"}, "?"));
+    const scene2 = el("div", {class:"talescene"}, pupEl(P.pup || T.pup, "talepup"), slot);
+    const text = el("p", {class:"taletext"}, P.text.split("___")[0], el("span", {class:"blank"}, "?"), P.text.split("___")[1] || "");
+    let busy = true;
+    const opts = P.opts.map((sp, k) => {
+      const w = word(sp, P.pics[k]);
+      const b = el("button", {class:"taleopt", "aria-label": w.plain}, spellEl(sp));
+      b.addEventListener("click", async () => {
+        if (busy) return; busy = true;
+        opts.forEach(x => x.classList.toggle("chosen", x === b));
+        text.querySelector(".blank").replaceChildren(spellEl(sp)); text.querySelector(".blank").classList.add("filled");
+        slot.replaceChildren(img(w.pic)); slot.classList.add("pop"); chime();
+        stopAll(); await play(`tl_${n}_${page}_${k}`); if (!alive(e)) return;
+        await wait(500); if (!alive(e)) return;
+        page++;
+        if (page < T.pages.length) showPage();
+        else { score(true); confetti(); mascot("jump"); await play("n_taledone"); if (alive(e)) finishAct(); }
+      });
+      return b;
+    });
+    shell(el("div", {class:"stage talestage"}, el("p", {class:"prompt"}, T.title), scene2, text, el("div", {class:"taleopts"}, opts)), {noMascot:true});
+    if (page === 0){ await wait(300); await play("n_tale"); if (!alive(e)) return; }
+    await play(`tp_${n}_${page}`); if (!alive(e)) return;
+    busy = false;
+  };
+  showPage();
+};
+
 function lessonDone(){
   newScreen("reward");
   const i = S.ql, L = LESSONS[i];
@@ -944,7 +1156,7 @@ async function useRecording(name, blob){
   return true;
 }
 const RECS = {};
-async function loadRecordings(){ const all = await recAll(); for (const [k, blob] of Object.entries(all)){ RECS[k] = true; useRecording(k, blob); } }
+async function loadRecordings(){ const all = await recAll(); for (const [k, blob] of Object.entries(all)){ if (k.startsWith("photo_")) continue; RECS[k] = true; useRecording(k, blob); } }
 function recName([c, v]){ const vs = {o:"au"}; return (c === "c" ? "c" : c) + (vs[v] || v); }
 
 /* ================= parent page ================= */
@@ -1007,6 +1219,16 @@ function showParent(){
       el("div", {class:"prow"}, el("label", {}, "Couleurs des mots"), syc),
       el("div", {class:"prow"}, el("label", {}, "Consignes parlées"), narr),
       el("div", {class:"prow"}, el("label", {}, "Glisser avec la voix"), mic), micNote),
+    el("div", {class:"pcard"}, el("h2", {}, "Les chiots sauveteurs"),
+      el("p", {}, "Prenez en photo ses propres jouets : les histoires utiliseront vos photos à la place des dessins. Les photos restent sur cet iPad."),
+      ["policier", "pompier", "pilote"].map(k => {
+        const prev = el("div", {class:"pupprev"}, pupEl(k));
+        const inp = el("input", {type:"file", accept:"image/*", style:"display:none"});
+        inp.addEventListener("change", async () => { const f = inp.files && inp.files[0]; if (!f) return; await recPut("photo_" + k, f); PHOTOS[k] = URL.createObjectURL(f); prev.replaceChildren(pupEl(k)); });
+        return el("div", {class:"recrow"}, prev, el("span", {class:"syl wide"}, "Le chiot " + k), inp,
+          el("button", {onclick:() => inp.click()}, "📷 Photo"),
+          el("button", {onclick: async () => { await recDel("photo_" + k); delete PHOTOS[k]; prev.replaceChildren(pupEl(k)); }}, "✕"));
+      })),
     el("div", {class:"pcard"}, el("h2", {}, "Vos enregistrements"),
       el("p", {}, "Ces syllabes n'existent dans aucun enregistrement libre, alors le jeu les fabrique en collant deux sons. Votre voix sera plus juste : touchez « Enregistrer », dites la syllabe lentement en la tenant (« lllouuu »), puis « Stop ». Commencez par celles du monde où Lia arrive."),
       canRec ? null : el("p", {}, "L'enregistrement marche sur le site web du jeu, pas dans Claude."),
@@ -1020,5 +1242,5 @@ if (location.hash === "#debug") window.__t = {get S(){ return S; }, ACT, startSe
 /* ================= boot ================= */
 const loading = el("div", {class:"loading"}, "Chargement…");
 document.body.append(loading);
-assetsReady.then(() => { loading.remove(); loadRecordings(); showMap(); });
+assetsReady.then(() => { loading.remove(); loadRecordings(); loadPhotos(); showMap(); });
 })();

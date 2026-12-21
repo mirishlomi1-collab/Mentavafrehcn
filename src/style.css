@@ -269,3 +269,44 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 .cookie.eaten{opacity:0}
 .cookie.wrong{animation:shake .4s ease}
 @media (prefers-reduced-motion:reduce){.balloon{animation:none}}
+
+/* ---------- v8 tracing ---------- */
+.tracebox{position:relative;background:rgba(255,255,255,.93);border-radius:34px;box-shadow:var(--shadow);padding:10px}
+.tracecv{display:block;touch-action:none}
+.tracestars{position:absolute;inset:0;pointer-events:none}
+.tracestars span{position:absolute;font-size:44px;animation:twinkle .9s ease-out both}
+@keyframes twinkle{from{transform:scale(0) rotate(-40deg);opacity:0}60%{transform:scale(1.4);opacity:1}to{transform:scale(1)}}
+
+/* ---------- v8 colouring ---------- */
+.colorstage{gap:12px}
+.colorrow{display:flex;align-items:center;gap:clamp(14px,3vw,36px);flex-wrap:wrap;justify-content:center}
+.artbox{background:#fff;border-radius:30px;box-shadow:var(--shadow);padding:12px;width:min(62vw,560px)}
+.art{width:100%;height:auto;display:block}
+.art .z{cursor:pointer;transition:fill .3s}
+.art .z.nope{animation:shake .4s ease}
+.art .zt{font-family:"Andika";font-weight:700;font-size:28px;fill:#6b6390;pointer-events:none;transition:opacity .3s}
+.art .zt.gone{opacity:0}
+.art.done{animation:munch .8s ease}
+.crayons{display:flex;flex-direction:column;gap:16px}
+.crayon{position:relative;width:clamp(150px,18vw,200px);height:74px;border-radius:14px 40px 40px 14px;background:var(--c);box-shadow:0 7px 0 rgba(0,0,0,.18);display:flex;align-items:center;padding-left:16px;transition:transform .15s}
+.crayon::after{content:"";position:absolute;right:-26px;top:12px;border:25px solid transparent;border-left:28px solid var(--c);border-right:0}
+.crayon>span{background:rgba(255,255,255,.93);border-radius:12px;padding:0 10px;font-size:40px;line-height:1.2}
+.crayon.sel{transform:translateX(18px) scale(1.06);outline:5px solid var(--ink);outline-offset:3px}
+.crayon.wiggle{animation:shake .4s ease}
+/* ---------- v8 rescue-pup tales ---------- */
+.talestage{gap:14px}
+.talescene{display:flex;align-items:flex-end;justify-content:center;gap:clamp(16px,4vw,60px)}
+.talepup{width:clamp(160px,22vw,230px);height:auto}
+.talepup.photo{height:clamp(160px,22vw,230px);object-fit:cover;border-radius:28px;border:6px solid #fff;box-shadow:var(--shadow)}
+.taleslot{width:clamp(150px,20vw,210px);aspect-ratio:1;border-radius:30px;background:#fff;box-shadow:var(--shadow);display:grid;place-items:center}
+.taleslot .q{font-size:90px;font-weight:700;color:#8f6bff}
+.taleslot img{width:86%;height:86%;object-fit:contain}
+.taleslot.pop{animation:munch .6s ease}
+.taletext{margin:0;max-width:min(92vw,900px);text-align:center;font-size:clamp(24px,3.4vw,36px);font-weight:500;background:rgba(255,255,255,.93);border-radius:24px;padding:12px 24px;box-shadow:0 4px 0 rgba(43,35,80,.1)}
+.taletext .blank{display:inline-block;min-width:3em;border-bottom:5px dashed #8f6bff;color:#8f6bff;font-weight:700}
+.taletext .blank.filled{border-bottom-color:transparent;font-family:"Andika"}
+.taleopts{display:flex;gap:28px}
+.taleopt{background:#fff;border-radius:26px;padding:8px 26px;font-size:clamp(48px,7vw,76px);box-shadow:0 8px 0 #d9d2ee;transition:transform .15s}
+.taleopt.chosen{outline:6px solid var(--gold);transform:scale(1.08)}
+.pupprev{width:70px;height:70px}.pupprev>*{width:100%;height:100%;object-fit:cover;border-radius:14px}
+.recrow .syl.wide{width:auto;min-width:150px;font-size:20px}

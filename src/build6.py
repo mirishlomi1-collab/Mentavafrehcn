@@ -9,10 +9,18 @@ if old:
     shutil.copy(os.path.join(SITE,'audio.json'), os.path.join(HERE,'..','audio5_base.json')) if not os.path.exists(os.path.join(HERE,'..','audio5_base.json')) else None
 data = json.load(open(os.path.join(HERE,'data7.json')))
 sent = json.load(open(os.path.join(HERE,'sentences.json')))
+tales = json.load(open(os.path.join(HERE,'tales.json')))
 # ---- narration texts
 narr = {k: v[1] for k, v in json.load(open(os.path.join(HERE,'spec4.json'))).items()}
 narr.update({k: v[1] for k, v in json.load(open(os.path.join(HERE,'spec5.json'))).items()})
-narr.update({"n_sentence": "Une phrase rigolote ! Touche chaque mot, et lis-le.", "n_funny": "Ha ha ha ! C'est rigolo !", "n_tap3": "À toi ! Touche la lettre trois fois.", "n_balloons": "Éclate tous les ballons qui disent :", "n_feed": "Pistache a faim ! Donne-lui le bon biscuit. Écoute :"})
+narr.update({"n_sentence": "Une phrase rigolote ! Touche chaque mot, et lis-le.", "n_funny": "Ha ha ha ! C'est rigolo !", "n_tap3": "À toi ! Touche la lettre trois fois.", "n_balloons": "Éclate tous les ballons qui disent :", "n_feed": "Pistache a faim ! Donne-lui le bon biscuit. Écoute :", "n_trace": "Avec ton doigt, colorie la lettre :", "n_color": "Coloriage ! Touche un crayon pour l'écouter, puis colorie les parties qui disent pareil.", "n_tale": "Une mission des chiots sauveteurs ! Écoute l'histoire, et lis le mot qui manque.", "n_taledone": "Mission réussie ! Bravo, l'équipe !"})
+for n, T in enumerate(tales):
+    if not T: continue
+    for p, P in enumerate(T["pages"]):
+        a, _, z = P["text"].partition("___")
+        narr[f"tp_{n}_{p}"] = (a.rstrip() + "…" + (" " + z.strip() if z.strip() not in ("", ".", "!") else "")).strip()
+        for k, w in enumerate(P["opts"]):
+            narr[f"tl_{n}_{p}_{k}"] = a + re.sub(r"[()\[\]\-]", "", w) + z
 for i, x in enumerate(sent):
     narr[f"sen_{i}"] = x["text"]
     for j, w in enumerate(x["words"]):
@@ -41,7 +49,7 @@ for k, f in files:
 css = open(os.path.join(HERE,'style.css')).read()
 vname = re.sub(r'^\w\w-\w\w-|(Multilingual)?Neural$', '', voice)
 js = (open(os.path.join(HERE,'app.js')).read().replace('/*DATA*/', json.dumps(data, ensure_ascii=False))
-      .replace('/*SENT*/', json.dumps(sent, ensure_ascii=False)).replace('/*VOICE*/', vname))
+      .replace('/*SENT*/', json.dumps(sent, ensure_ascii=False)).replace('/*TALES*/', json.dumps(tales, ensure_ascii=False)).replace('/*VOICE*/', vname))
 fonts = '<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Fredoka:wght@400;500;600;700&family=Playwrite+FR+Moderne&display=swap" rel="stylesheet">'
 body = f'<title>Lia lit</title><meta name="claude:viewport-fit-sides" content="cover"><meta name="apple-mobile-web-app-capable" content="yes">{fonts}<style>{css}</style><div id="app"></div><script>{js}</script>'
 top = ('<!doctype html><html lang="fr"><head><meta charset="utf-8">'
