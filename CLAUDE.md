@@ -42,6 +42,14 @@ Spelling notation in src/curriculum.py: (xx) letter team, [x] silent letter, - s
 - Rescue-pup stories (ACT.tale, end of each boss lesson from world 2): src/tales.json, Denise reads, Lia reads the missing word (2 choices), the picture follows her choice.
 - Pups are original lookalikes (no names/logos, the site is public). Parent page "Les chiots sauveteurs" lets Miri use photos of Lia's own toys instead (IndexedDB, this iPad only).
 
+## v9-v10 (2026-12-22)
+- Nourris Pistache: hungry bounce, leans and opens mouth as a cookie comes near, chomp + crunch noise + crumbs, "Beurk !" for wrong cookies, tummy dots fill up.
+- Le train (ACT.train, harder): hear a syllable, build it by picking the consonant wagon then the vowel wagon. A rescue pup drives.
+- Les amis se rencontrent (ACT.meet, Miri's idea): the two sound-story pictures (snake sss, girl aaa) are cards; she drags the consonant friend into the vowel friend, the held sound plays while dragging, they say the syllable together.
+- No 4+ sound words for now: words with more than 3 sounds are read syllable by syllable (sylBySyl), and left out of word/pick lists. Parent setting "Mots de 4 sons ou plus" turns them back on.
+- spread(): never the same syllable twice in a row; one-syllable lessons have only 2 slides.
+- Six pups now (policier, pompier, pilote, chantier, marin, nature): in colouring, as train drivers, and a pilot pup flying over the balloons.
+
 ## Lessons learned
 - Never use synthesized isolated phonemes; real recordings only (Miri is a native speaker).
 - GCompris word recordings include the article ("un loup"), used on the picture reveal.

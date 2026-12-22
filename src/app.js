@@ -322,8 +322,8 @@ function reviewItems(upto){
   LESSONS.slice(0, upto).forEach(L => {
     if (L.isBoss) return;
     L.new.forEach(g => items.push({key:"g:" + g, act:{t:"find", g}}));
-    (L.practice || []).forEach(sp => items.push({key:"s:" + sp, act:{t: Math.random() < .5 ? "slide" : "feed", sp}}));
-    L.wordObjs.forEach(w => items.push({key:"w:" + w.sp, act:{t: Math.random() < .5 ? "word" : "pick", w:w.sp}}));
+    (L.practice || []).forEach(sp => items.push({key:"s:" + sp, act:{t: pick(["slide", "feed", "train", "meet"]), sp}}));
+    L.wordObjs.filter(shortOK).forEach(w => items.push({key:"w:" + w.sp, act:{t: Math.random() < .5 ? "word" : "pick", w:w.sp}}));
   });
   return items;
 }
@@ -334,33 +334,38 @@ function buildQueue(i){
     const gs = ws.flatMap(x => x.new), words = ws.flatMap(x => x.wordObjs);
     q.push({t:"bossintro"});
     shuffle(gs).slice(0, 3).forEach(g => q.push({t:"find", g}));
-    shuffle(words).slice(0, 3).forEach(w => q.push({t:"word", w:w.sp}));
-    if (knownWords(i).length >= 3) shuffle(words).slice(0, 2).forEach(w => q.push({t:"pick", w:w.sp}));
+    const sw = words.filter(shortOK);
+    shuffle(sw).slice(0, 3).forEach(w => q.push({t:"word", w:w.sp}));
+    if (knownWords(i).length >= 3) shuffle(sw).slice(0, 2).forEach(w => q.push({t:"pick", w:w.sp}));
     q.push({t:"boss", w:L.bossWord.sp});
     if (SENT[L.world]) q.push({t:"sentence", n:L.world});
     if (TALES[L.world]) q.push({t:"tale", n:L.world});
     return q;
   }
-  const g = L.new[0], pr = L.practice || [];
+  const g = L.new[0], pr = L.practice || [], all = knownSyl(i);
   q.push({t:"story", g}, {t:"trace", g});
   if ((CATCH[g] || []).length >= 2) q.push({t:"catch", g});
   q.push({t:"find", g}, {t:"find", g});
   if (i > 0) q.push({t:"find", g: pick(knownG(i - 1))});
   q.push({t:"find", g});
   if (pr.length){
-    const cyc = k => pr[k % pr.length], sh = shuffle(pr);
-    q.push({t:"slide", sp: sh[0]}, {t:"slide", sp: cyc(1)}, {t:"slide", sp: sh[0]});
-    if (knownSyl(i).length >= 2){
-      q.push({t:"balloons", sp: sh[0]});
-      q.push({t:"slide", sp: cyc(2)}, {t:"feed", sp: sh[0]});
-      q.push({t:"findsyl", sp: cyc(1)}, {t:"slide", sp: cyc(3)}, {t:"balloons", sp: cyc(1)}, {t:"findsyl", sp: sh[0]});
-    } else q.push({t:"slide", sp: sh[0]}, {t:"slide", sp: sh[0]});
+    // new syllables twice as often as old ones, shuffled, never the same twice in a row
+    const bag = shuffle([...pr, ...pr, ...shuffle(all.filter(x => !pr.includes(x))).slice(0, 3)]);
+    let b = 0; const nx = () => { const x = bag[b % bag.length]; b++; return x; };
+    q.push({t:"meet", sp: pr[0]});
+    if (all.length >= 2){
+      q.push({t:"slide", sp: nx()}, {t:"balloons", sp: nx()}, {t:"slide", sp: nx()}, {t:"feed", sp: nx()}, {t:"meet", sp: nx()});
+      if (all.length >= 3) q.push({t:"train", sp: nx()});
+      q.push({t:"findsyl", sp: nx()}, {t:"slide", sp: nx()}, {t:"balloons", sp: nx()});
+      if (all.length >= 3) q.push({t:"train", sp: nx()});
+    } else q.push({t:"slide", sp: pr[0]}, {t:"catch", g}, {t:"find", g}, {t:"slide", sp: pr[0]});
   }
-  if (knownSyl(i).length >= 4){ const arts = ["policier", "elephant", "pompier", "dragon", "pilote"]; q.push({t:"color", art: arts[i % arts.length]}); }
-  L.wordObjs.slice(0, 4).forEach(w => q.push({t:"word", w:w.sp}));
-  if (knownWords(i).length >= 3 && L.wordObjs.length) shuffle(L.wordObjs).slice(0, 2).forEach(w => q.push({t:"pick", w:w.sp}));
+  if (all.length >= 4){ const arts = ["policier", "elephant", "pompier", "chantier", "dragon", "pilote", "marin", "nature"]; q.push({t:"color", art: arts[i % arts.length]}); }
+  const short = L.wordObjs.filter(shortOK);
+  short.slice(0, 4).forEach(w => q.push({t:"word", w:w.sp}));
+  if (knownWords(i).length >= 3 && short.length) shuffle(short).slice(0, 2).forEach(w => q.push({t:"pick", w:w.sp}));
   if (i > 0) q.push(...weightedOld(reviewItems(i), 3));
-  return q;
+  return spread(q);
 }
 
 /* ================= session ================= */
@@ -698,8 +703,8 @@ function wordSlide(w, boss){
       await praise(); await wait(400); if (alive(e)) finishAct();
     }});
 }
-ACT.word = ({w}) => wordSlide(w, false);
-ACT.boss = ({w}) => wordSlide(w, true);
+ACT.word = ({w}) => shortOK(ALLWORDS[w]) ? wordSlide(w, false) : sylBySyl(w, false);
+ACT.boss = ({w}) => shortOK(ALLWORDS[w]) ? wordSlide(w, true) : sylBySyl(w, true);
 async function bossReveal(W){
   const e = newScreen("reward");
   confetti(); fireworks();
@@ -803,49 +808,92 @@ ACT.balloons = async ({sp}) => {
     sky.append(b);
   });
   const again = el("button", {class:"speak", "aria-label":"Réécouter", onclick:() => { if (!busy) say(); }}, "🔊");
-  shell(el("div", {class:"stage"}, el("p", {class:"prompt"}, "Éclate tous les ballons qui disent…"), again, sky));
+  shell(el("div", {class:"stage"}, el("p", {class:"prompt"}, "Éclate tous les ballons qui disent…"), again, sky, el("div", {class:"flyby"}, pupEl("pilote"))));
   await wait(300); if (!alive(e)) return;
   await play("n_balloons"); if (!alive(e)) return;
   await say(); if (alive(e)) busy = false;
 };
 
-/* Feed Pistache: drag (or tap) the syllable cookie he asks for, 3 rounds */
+/* crunchy chewing noise */
+function crunch(times = 3){
+  const c = ctx();
+  for (let i = 0; i < times; i++){
+    const len = .09, buf = c.createBuffer(1, Math.floor(c.sampleRate * len), c.sampleRate), d = buf.getChannelData(0);
+    for (let j = 0; j < d.length; j++) d[j] = (Math.random() * 2 - 1) * Math.pow(1 - j / d.length, 2);
+    const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    f.type = "bandpass"; f.frequency.value = 1800 + Math.random() * 1200; g.gain.value = .5;
+    src.buffer = buf; src.connect(f); f.connect(g); g.connect(c.destination);
+    src.start(c.currentTime + i * .22);
+  }
+}
+function crumbs(x, y){
+  const box = el("div", {class:"crumbs", style:`left:${x}px;top:${y}px`});
+  for (let i = 0; i < 14; i++){
+    const a = Math.random() * 6.28, r = 50 + Math.random() * 90;
+    box.append(el("i", {style:`--x:${Math.cos(a) * r}px;--y:${Math.sin(a) * r * .7 + 40}px;animation-delay:${Math.random() * .15}s`}));
+  }
+  ["💛", "⭐", "💛"].forEach((h, i) => box.append(el("b", {style:`--x:${(i - 1) * 60}px;animation-delay:${.2 + i * .12}s`}, h)));
+  document.body.append(box); setTimeout(() => box.remove(), 1600);
+}
+const YUM = ["n_yum1", "n_yum2", "n_yum3", "gw_yum"];
+
+/* Feed Pistache: a very hungry dragon. Drag (or tap) the syllable cookie he asks for, 3 rounds */
 ACT.feed = async ({sp}) => {
   const e = newScreen("game");
   const pool = knownSyl(S.ql);
   if (pool.length < 2){ finishAct(); return; }
   const targets = [sp, ...shuffle(pool.filter(x => x !== sp)).slice(0, 1), sp];
   let round = 0, misses = 0, busy = true, target = null;
-  const mouth = el("div", {class:"bigdragon"}, img(MASCOT));
+  const tummy = el("div", {class:"tummy"}, [0, 1, 2].map(() => el("span")));
+  const mouth = el("div", {class:"bigdragon hungry"}, img(MASCOT), el("div", {class:"chomp"}), el("div", {class:"bib"}, "🍪"));
   const plate = el("div", {class:"plate"});
   const say = () => { stopAll(); return play("syl_" + sylAudio(target)); };
+  const mouthPt = () => { const m = mouth.getBoundingClientRect(); return [m.left + m.width * .26, m.top + m.height * .36]; };
   async function eat(c, x){
-    busy = true;
+    busy = true; mouth.classList.remove("lean");
     if (sylAudio(x) === sylAudio(target)){
-      const m = mouth.getBoundingClientRect(), r = c.getBoundingClientRect();
-      c.style.transform = `translate(${m.left + m.width / 2 - r.left - r.width / 2}px,${m.top + m.height * .4 - r.top - r.height / 2}px) scale(.2)`;
-      c.classList.add("eaten"); mouth.classList.remove("munch"); void mouth.offsetWidth; mouth.classList.add("munch"); pop();
-      await play("syl_" + sylAudio(x)); if (!alive(e)) return; chime();
+      const [mx, my] = mouthPt(), r = c.getBoundingClientRect();
+      mouth.classList.add("open");
+      c.style.transition = "transform .45s cubic-bezier(.5,-.3,.7,1), opacity .45s";
+      c.style.transform = `translate(${mx - r.left - r.width / 2}px,${my - r.top - r.height / 2}px) scale(.15) rotate(220deg)`;
+      c.classList.add("eaten");
+      await wait(420); if (!alive(e)) return;
+      mouth.classList.remove("open", "hungry", "chew"); void mouth.offsetWidth; mouth.classList.add("chew");
+      crunch(3); crumbs(mx, my);
+      tummy.children[round].classList.add("full");
+      await wait(700); if (!alive(e)) return;
+      await play("syl_" + sylAudio(x)); if (!alive(e)) return;
       round++;
-      if (round >= targets.length){ score(misses === 0, "s:" + sp); mascot("jump"); await praise(); if (alive(e)) finishAct(); return; }
-      await wait(300); if (alive(e)) setRound();
+      await play(round >= targets.length ? "n_yumdone" : pick(YUM)); if (!alive(e)) return;
+      if (round >= targets.length){ score(misses === 0, "s:" + sp); mouth.classList.add("happy"); chime(); await praise(); if (alive(e)) finishAct(); return; }
+      mouth.classList.remove("chew"); mouth.classList.add("hungry");
+      await wait(200); if (alive(e)) setRound();
     } else {
-      misses++; boop(); c.style.transform = ""; c.classList.remove("wrong"); void c.offsetWidth; c.classList.add("wrong");
-      await play("syl_" + sylAudio(x)); if (!alive(e)) return; await wait(250); await say(); if (alive(e)) busy = false;
+      misses++; c.style.transform = ""; c.classList.remove("wrong"); void c.offsetWidth; c.classList.add("wrong");
+      mouth.classList.remove("hungry", "yuck"); void mouth.offsetWidth; mouth.classList.add("yuck"); boop();
+      await play("n_beurk"); if (!alive(e)) return;
+      await play("syl_" + sylAudio(x)); if (!alive(e)) return; await wait(250);
+      mouth.classList.remove("yuck"); mouth.classList.add("hungry");
+      await say(); if (alive(e)) busy = false;
     }
   }
   function cookie(x){
     const c = el("button", {class:"cookie", "aria-label":"biscuit"}, spellEl(x));
     let sx = 0, sy = 0, moved = false, down = false;
     c.addEventListener("pointerdown", ev => { if (busy) return; down = true; moved = false; sx = ev.clientX; sy = ev.clientY; try { c.setPointerCapture(ev.pointerId); } catch(_){} c.classList.add("drag"); });
-    c.addEventListener("pointermove", ev => { if (!down) return; const dx = ev.clientX - sx, dy = ev.clientY - sy; if (Math.hypot(dx, dy) > 8) moved = true; c.style.transform = `translate(${dx}px,${dy}px) scale(1.1)`; });
+    c.addEventListener("pointermove", ev => {
+      if (!down) return; const dx = ev.clientX - sx, dy = ev.clientY - sy; if (Math.hypot(dx, dy) > 8) moved = true;
+      c.style.transform = `translate(${dx}px,${dy}px) scale(1.1)`;
+      const [mx, my] = mouthPt(), r = c.getBoundingClientRect();
+      mouth.classList.toggle("lean", Math.hypot(r.left + r.width / 2 - mx, r.top + r.height / 2 - my) < 260);
+    });
     c.addEventListener("pointerup", () => {
       if (!down) return; down = false; c.classList.remove("drag");
       const m = mouth.getBoundingClientRect(), r = c.getBoundingClientRect();
       const near = Math.hypot((r.left + r.width / 2) - (m.left + m.width / 2), (r.top + r.height / 2) - (m.top + m.height * .45)) < m.width * .7;
-      if (!moved || near) eat(c, x); else c.style.transform = "";
+      if (!moved || near) eat(c, x); else { c.style.transform = ""; mouth.classList.remove("lean"); }
     });
-    c.addEventListener("pointercancel", () => { down = false; c.style.transform = ""; c.classList.remove("drag"); });
+    c.addEventListener("pointercancel", () => { down = false; c.style.transform = ""; c.classList.remove("drag"); mouth.classList.remove("lean"); });
     return c;
   }
   async function setRound(){
@@ -855,11 +903,147 @@ ACT.feed = async ({sp}) => {
     busy = true; await wait(200); await say(); if (alive(e)) busy = false;
   }
   const again = el("button", {class:"speak", "aria-label":"Réécouter", onclick:() => { if (!busy) say(); }}, "🔊");
-  shell(el("div", {class:"stage feedstage"}, el("p", {class:"prompt"}, "Pistache a faim ! Donne-lui…"), again, mouth, plate), {noMascot:true});
+  shell(el("div", {class:"stage feedstage"}, el("p", {class:"prompt"}, "Pistache a très faim ! Donne-lui…"), again,
+    el("div", {class:"feedrow"}, mouth, tummy), plate), {noMascot:true});
   await wait(300); if (!alive(e)) return;
   await play("n_feed"); if (!alive(e)) return;
   setRound();
 };
+
+/* Sound train (harder): hear a syllable, then BUILD it: hook the right consonant wagon and the right vowel wagon */
+ACT.train = async ({sp}) => {
+  const e = newScreen("game");
+  const units = parse(sp)[0].filter(u => !u.silent);
+  const vi = units.findIndex(u => kindOf(u) === "v");
+  if (vi <= 0){ finishAct(); return; }
+  const cons = units.slice(0, vi).map(u => u.t).join(""), vow = units[vi].t;
+  const syl = knownSyl(S.ql);
+  const parts = x => { const u = parse(x)[0].filter(y => !y.silent), i = u.findIndex(y => kindOf(y) === "v"); return i > 0 ? [u.slice(0, i).map(y => y.t).join(""), u[i].t] : null; };
+  const allC = [...new Set(syl.map(parts).filter(Boolean).map(p => p[0]))], allV = [...new Set(syl.map(parts).filter(Boolean).map(p => p[1]))];
+  const cOpts = shuffle([cons, ...shuffle(allC.filter(c => c !== cons)).slice(0, 2)]);
+  const vOpts = shuffle([vow, ...shuffle(allV.filter(v => VSOUND[v] !== VSOUND[vow])).slice(0, 2)]);
+  if (cOpts.length < 2 && vOpts.length < 2){ finishAct(); return; }
+  let misses = 0, busy = true, gotC = false, gotV = false;
+  const say = () => { stopAll(); return play("syl_" + sylAudio(sp)); };
+  const slotC = el("div", {class:"wagon slot c"}, "?"), slotV = el("div", {class:"wagon slot v"}, "?");
+  const train = el("div", {class:"train"}, el("div", {class:"loco"}, pupEl(pick(Object.keys(PUPS)), "driver"), el("span", {class:"smoke"})), slotC, slotV);
+  const wagon = (g, isC) => {
+    const b = el("button", {class:"wagon pick " + (isC ? "c" : "v"), "aria-label":"wagon " + g}, gEl(g));
+    b.addEventListener("click", async () => {
+      if (busy || b.classList.contains("used")) return;
+      if ((isC && gotC) || (!isC && gotV)) return;
+      busy = true; stopAll();
+      const ok = isC ? g === cons : VSOUND[g] === VSOUND[vow];
+      await play("snd_" + g, {rate: rate()}); if (!alive(e)) return;
+      if (ok){
+        b.classList.add("used"); pop();
+        const slot = isC ? slotC : slotV; slot.replaceChildren(gEl(g)); slot.classList.remove("slot"); slot.classList.add("hooked");
+        if (isC) gotC = true; else gotV = true;
+        if (gotC && gotV){
+          await wait(300); if (!alive(e)) return;
+          train.classList.add("join"); await wait(500); if (!alive(e)) return;
+          await play("str_" + sylAudio(sp), {rate: rate()}); if (!alive(e)) return;
+          tone([392, 523, 659, 784], "square", .12, .25, .06); train.classList.add("go");
+          await play("syl_" + sylAudio(sp)); if (!alive(e)) return;
+          score(misses === 0, "s:" + sp); await praise(); await wait(500); if (alive(e)) finishAct(); return;
+        }
+      } else {
+        misses++; boop(); b.classList.remove("wrong"); void b.offsetWidth; b.classList.add("wrong"); mascot("tilt");
+        await wait(200); await say(); if (!alive(e)) return;
+      }
+      busy = false;
+    });
+    return b;
+  };
+  shell(el("div", {class:"stage trainstage"}, el("p", {class:"prompt"}, "Construis le train qui dit…"),
+    el("button", {class:"speak", "aria-label":"Réécouter", onclick:() => { if (!busy) say(); }}, "🔊"),
+    el("div", {class:"rails"}, train),
+    el("div", {class:"yard"}, el("div", {class:"yrow"}, cOpts.map(g => wagon(g, true))), el("div", {class:"yrow"}, vOpts.map(g => wagon(g, false))))), {noMascot:true});
+  await wait(300); if (!alive(e)) return;
+  if (firstTime("train")){ await play("n_train"); if (!alive(e)) return; }
+  await say(); if (alive(e)) busy = false;
+};
+
+/* Story mix: the two sound-story friends meet. Drag the consonant friend into the vowel friend: her held sound
+   plays while she drags, and when they touch they say the syllable together. */
+ACT.meet = async ({sp}) => {
+  const e = newScreen("game");
+  const units = parse(sp)[0].filter(u => !u.silent);
+  const vi = units.findIndex(u => kindOf(u) === "v");
+  if (vi !== 1){ finishAct(); return; }
+  const c = units[0].t, v = units[1].t, vg = v;
+  const card = (g, cls) => {
+    const st = STORY[g] || STORY[VSOUND[g]] || [null];
+    return el("div", {class:"friend " + cls}, el("div", {class:"fpic"}, st[0] ? img(st[0]) : null), el("div", {class:"flet"}, gEl(g)));
+  };
+  const A = card(c, "fc"), B = card(vg, "fv");
+  const hand = el("div", {class:"taphand meethand", "aria-hidden":"true"}, "👆");
+  const field = el("div", {class:"meetfield"}, A, el("div", {class:"heart"}, "💞"), B, hand);
+  const result = el("div", {class:"meetres"});
+  shell(el("div", {class:"stage meetstage"}, el("p", {class:"prompt"}, "Les deux amis se rencontrent…"), field, result));
+  let down = false, sx = 0, sy = 0, done = false, busy = true, h = null;
+  const hold = () => { if (h && !h.stopped) return; buffer("snd_" + c).then(b => { if (b && down && !done) h = startBuf(b, {rate: rate()}); }); };
+  A.addEventListener("pointerdown", ev => { if (busy || done) return; down = true; hand.hidden = true; sx = ev.clientX; sy = ev.clientY; try { A.setPointerCapture(ev.pointerId); } catch(_){} A.classList.add("drag"); hold(); });
+  A.addEventListener("pointermove", ev => {
+    if (!down || done) return;
+    A.style.transform = `translate(${ev.clientX - sx}px,${ev.clientY - sy}px)`; hold();
+    const a = A.getBoundingClientRect(), b = B.getBoundingClientRect();
+    if (a.right > b.left + b.width * .25 && a.left < b.right && a.bottom > b.top && a.top < b.bottom) meet();
+  });
+  const up = () => { if (!down || done) return; down = false; A.classList.remove("drag"); A.style.transform = ""; if (h) h.stop(); };
+  A.addEventListener("pointerup", up); A.addEventListener("pointercancel", up);
+  async function meet(){
+    done = true; down = false; if (h) h.stop(); stopAll();
+    A.classList.remove("drag"); A.style.transform = ""; field.classList.add("met"); pop();
+    await play("str_" + sylAudio(sp), {rate: rate()}); if (!alive(e)) return;
+    result.replaceChildren(el("div", {class:"fireworks"}, [0, 1, 2].map(i => el("span", {class:"fw f" + i}, spellEl(sp))))); fireworks(); chime();
+    await play("n_meet"); if (!alive(e)) return;
+    for (let i = 0; i < 2; i++){ await play("syl_" + sylAudio(sp)); if (!alive(e)) return; await wait(200); }
+    score(true, "s:" + sp); await praise(); await wait(300); if (alive(e)) finishAct();
+  }
+  await wait(300); if (!alive(e)) return;
+  await play("snd_" + c, {rate: rate()}); if (!alive(e)) return; await wait(200);
+  await play("snd_" + vg, {rate: rate()}); if (!alive(e)) return;
+  if (firstTime("meet")){ await play("n_meetgo"); if (!alive(e)) return; }
+  busy = false;
+};
+
+/* Long words (4+ sounds) are read one syllable at a time until "Mots longs" is on */
+const nSounds = w => w.syls.flat().filter(u => !u.silent).length;
+const shortOK = w => S.settings.longWords || nSounds(w) <= 3;
+function sylBySyl(w, boss){
+  const W = ALLWORDS[w];
+  let k = 0;
+  const next = () => {
+    const syl = W.syls[k], key = sylKey(syl);
+    glisse({units: syl.map(u => Object.assign({}, u, {si: k})), stretchKey:"str_" + key, voice:true,
+      prompt: (boss ? "Le gros mot, un morceau à la fois ! " : "Un mot en morceaux ! ") + (k + 1) + " / " + W.syls.length,
+      onDone: async (reveal, e) => {
+        reveal.replaceChildren(el("div", {class:"wordbits"}, W.syls.map((s, j) => el("span", {class: j <= k ? "on" : ""}, s.map(u => unitSpan(u, j))))));
+        await play("syl_" + key); if (!alive(e)) return;
+        k++;
+        if (k < W.syls.length){ await wait(300); if (alive(e)) next(); return; }
+        const card = el("div", {class:"flip"}, el("div", {class:"inner"}, el("div", {class:"face q"}, "?"), el("div", {class:"face pic"}, img(W.pic))));
+        reveal.append(card); await wait(60); card.classList.add("open"); chime();
+        await wait(500); await play("gw_" + W.pic); if (!alive(e)) return;
+        addZoo(W.pic); score(true, "w:" + w);
+        if (boss){ bossReveal(W); return; }
+        await praise(); await wait(400); if (alive(e)) finishAct();
+      }});
+  };
+  next();
+}
+
+/* never the same syllable twice in a row */
+function spread(q){
+  for (let k = 1; k < q.length; k++){
+    if (q[k].sp && q[k - 1].sp === q[k].sp){
+      const j = q.findIndex((x, m) => m > k && x.sp && x.sp !== q[k].sp && (!q[m - 1] || q[m - 1].sp !== q[k].sp) && (!q[m + 1] || q[m + 1].sp !== q[k].sp));
+      if (j > 0) [q[k], q[j]] = [q[j], q[k]];
+    }
+  }
+  return q;
+}
 
 /* Tracing: paint the new letter with a finger; the sound plays while she paints */
 ACT.trace = async ({g}) => {
@@ -932,15 +1116,24 @@ const PUPS = {
   policier: {hat:"bleu", body:"marron", trim:"jaune"},
   pompier: {hat:"rouge", body:"gris", trim:"jaune"},
   pilote: {hat:"rose", body:"beige", trim:"bleu"},
+  chantier: {hat:"jaune", body:"marron", trim:"orange"},
+  marin: {hat:"orange", body:"beige", trim:"bleu"},
+  nature: {hat:"vert", body:"gris", trim:"marron"},
 };
 function pupArt(kind){
   const P = PUPS[kind];
-  const hat = kind === "policier"
+  const hat = kind === "chantier"
+    ? [`<path d="M44 80 Q100 10 156 80 Z"/>`, `<path d="M30 84 L170 84 L166 94 L34 94 Z"/>`]
+    : kind === "marin"
+    ? [`<path d="M48 80 Q100 30 152 80 Z"/>`]
+    : kind === "nature"
+    ? [`<path d="M44 82 Q100 24 156 82 Q100 72 44 82 Z"/>`, `<path d="M150 80 Q182 76 186 90 Q160 94 150 86 Z"/>`]
+    : kind === "policier"
     ? [`<path d="M44 74 Q100 18 156 74 Z"/>`, `<path d="M36 80 Q100 62 164 80 Q156 94 100 88 Q44 94 36 80 Z"/>`]
     : kind === "pompier"
     ? [`<path d="M40 80 Q100 2 160 80 Z"/>`, `<path d="M26 84 Q100 66 174 84 Q170 96 100 92 Q30 96 26 84 Z"/>`]
     : [`<path d="M42 84 Q100 14 158 84 Q100 70 42 84 Z"/>`];
-  const badge = kind === "policier" ? `<circle cx="100" cy="52" r="11"/>` : kind === "pompier" ? `<path d="M100 30 L112 42 L108 58 L92 58 L88 42 Z"/>` : `<path d="M66 58 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0 M108 58 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0"/>`;
+  const badge = kind === "chantier" ? `<path d="M92 34 L108 34 L104 72 L96 72 Z"/>` : kind === "marin" ? `<path d="M100 40 a12 12 0 1 0 .1 0 Z M100 46 a6 6 0 1 1 -.1 0 Z"/>` : kind === "nature" ? `<path d="M100 40 Q114 50 100 66 Q86 50 100 40 Z"/>` : kind === "policier" ? `<circle cx="100" cy="52" r="11"/>` : kind === "pompier" ? `<path d="M100 30 L112 42 L108 58 L92 58 L88 42 Z"/>` : `<path d="M66 58 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0 M108 58 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0"/>`;
   return {vb:"0 0 200 210", regions:[
     {c:P.body, g:"b", lx:40, ly:112, s:`<ellipse cx="46" cy="96" rx="18" ry="34" transform="rotate(20 46 96)"/>`},
     {c:P.body, g:"b", lx:160, ly:112, s:`<ellipse cx="154" cy="96" rx="18" ry="34" transform="rotate(-20 154 96)"/>`},
@@ -970,7 +1163,7 @@ const ART = {
     {c:"orange", s:`<path d="M95 62 L105 30 L120 58 L135 28 L142 64 Z"/>`},
     {c:"orange", s:`<path d="M60 130 Q20 120 10 140 Q30 150 60 145 Z"/>`},
   ], top:`<circle cx="105" cy="102" r="9" fill="${INK}"/><circle cx="108" cy="99" r="3" fill="#fff"/><path d="M92 140 Q118 156 146 138" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>`},
-  policier: pupArt("policier"), pompier: pupArt("pompier"), pilote: pupArt("pilote"),
+  policier: pupArt("policier"), pompier: pupArt("pompier"), pilote: pupArt("pilote"), chantier: pupArt("chantier"), marin: pupArt("marin"), nature: pupArt("nature"),
 };
 function artSVG(key, colourAll){
   const A = ART[key];
@@ -1168,6 +1361,7 @@ function showParent(){
   const sess = sel([[5,"5 minutes"],[10,"10 minutes"],[15,"15 minutes"],[0,"Pas de limite"]], S.settings.sessionMin, v => { S.settings.sessionMin = +v; save(); });
   const str = sel([[1,"Normal"],[.85,"Plus lent"],[.7,"Très lent"]], S.settings.stretch, v => { S.settings.stretch = +v; save(); play("str_m_a", {rate:+v}); });
   const syc = sel([["on","Une couleur par syllabe (Apili)"],["off","Voyelles rouges, consonnes bleues"]], sylOn() ? "on" : "off", v => { S.settings.sylColor = v === "on"; save(); });
+  const lw = sel([["off","Pas encore (syllabe par syllabe)"],["on","Oui"]], S.settings.longWords ? "on" : "off", v => { S.settings.longWords = v === "on"; save(); });
   const narr = sel([["on","Oui"],["off","Non (seulement les sons)"]], S.settings.narr === false ? "off" : "on", v => { S.settings.narr = v === "on"; save(); });
   const micNote = el("p", {}, "Avec le micro, Pistache ne glisse que si Lia tient le son sans s'arrêter. Le micro marche sur le site web du jeu (pas dans Claude).");
   const mic = sel([["off","Non, avec le doigt"],["on","Oui, avec la voix"]], S.settings.mic ? "on" : "off", async v => {
@@ -1217,11 +1411,12 @@ function showParent(){
       el("div", {class:"prow"}, el("label", {}, "Durée d'une séance"), sess),
       el("div", {class:"prow"}, el("label", {}, "Sons étirés"), str),
       el("div", {class:"prow"}, el("label", {}, "Couleurs des mots"), syc),
+      el("div", {class:"prow"}, el("label", {}, "Mots de 4 sons ou plus"), lw),
       el("div", {class:"prow"}, el("label", {}, "Consignes parlées"), narr),
       el("div", {class:"prow"}, el("label", {}, "Glisser avec la voix"), mic), micNote),
     el("div", {class:"pcard"}, el("h2", {}, "Les chiots sauveteurs"),
       el("p", {}, "Prenez en photo ses propres jouets : les histoires utiliseront vos photos à la place des dessins. Les photos restent sur cet iPad."),
-      ["policier", "pompier", "pilote"].map(k => {
+      Object.keys(PUPS).map(k => {
         const prev = el("div", {class:"pupprev"}, pupEl(k));
         const inp = el("input", {type:"file", accept:"image/*", style:"display:none"});
         inp.addEventListener("change", async () => { const f = inp.files && inp.files[0]; if (!f) return; await recPut("photo_" + k, f); PHOTOS[k] = URL.createObjectURL(f); prev.replaceChildren(pupEl(k)); });

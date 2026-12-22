@@ -310,3 +310,72 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 .taleopt.chosen{outline:6px solid var(--gold);transform:scale(1.08)}
 .pupprev{width:70px;height:70px}.pupprev>*{width:100%;height:100%;object-fit:cover;border-radius:14px}
 .recrow .syl.wide{width:auto;min-width:150px;font-size:20px}
+
+/* ---------- v9 hungry dragon ---------- */
+.feedrow{display:flex;align-items:center;gap:20px}
+.bigdragon.hungry{animation:hungry 1.1s ease-in-out infinite}
+@keyframes hungry{0%,100%{transform:translateY(0) rotate(0)}30%{transform:translateY(-10px) rotate(-3deg)}60%{transform:translateY(0) rotate(2deg)}}
+.bigdragon.lean{animation:none;transform:scale(1.12) rotate(-8deg);transition:transform .2s}
+.bigdragon .chomp{position:absolute;left:14%;top:28%;width:24%;height:0;border-radius:50%;background:#7a1f2b;border:4px solid #2b2350;opacity:0;transition:height .15s,opacity .15s}
+.bigdragon.lean .chomp,.bigdragon.open .chomp{height:20%;opacity:1}
+.bigdragon.open{transform:scale(1.18) rotate(-10deg);transition:transform .15s}
+.bigdragon.chew{animation:chew .66s ease 1}
+@keyframes chew{0%{transform:scale(1.2,.85)}16%{transform:scale(.92,1.1)}33%{transform:scale(1.15,.88)}50%{transform:scale(.95,1.06)}66%{transform:scale(1.1,.92)}100%{transform:scale(1)}}
+.bigdragon.yuck{animation:yuck .6s ease}
+@keyframes yuck{20%{transform:rotate(14deg)}40%{transform:rotate(-14deg)}60%{transform:rotate(10deg)}80%{transform:rotate(-6deg)}}
+.bigdragon.happy{animation:happy .5s ease 3}
+@keyframes happy{50%{transform:translateY(-26px) scale(1.06)}}
+.bigdragon .bib{position:absolute;right:6%;bottom:8%;font-size:34px;opacity:.0}
+.tummy{display:flex;flex-direction:column;gap:10px}
+.tummy span{width:44px;height:44px;border-radius:50%;border:4px dashed #c99a5b;background:rgba(255,255,255,.7)}
+.tummy span.full{border-style:solid;background:radial-gradient(circle at 30% 30%,#f7cf86,#d99a4e);animation:munch .5s ease}
+.crumbs{position:fixed;width:0;height:0;pointer-events:none;z-index:40}
+.crumbs i{position:absolute;width:12px;height:12px;border-radius:40%;background:#c98a42;animation:crumb 1s ease-out both}
+.crumbs b{position:absolute;font-size:34px;font-weight:400;animation:heart 1.2s ease-out both}
+@keyframes crumb{from{transform:translate(0,0)}to{transform:translate(var(--x),var(--y)) rotate(200deg);opacity:0}}
+@keyframes heart{from{transform:translate(0,0) scale(.3);opacity:0}30%{opacity:1}to{transform:translate(var(--x),-120px) scale(1.2);opacity:0}}
+/* ---------- v9 sound train ---------- */
+.trainstage{gap:16px}
+.rails{width:min(94vw,860px);padding-bottom:16px;background:linear-gradient(transparent calc(100% - 12px),#8a5a2b calc(100% - 12px));display:flex;justify-content:center;overflow:visible}
+.train{display:flex;align-items:flex-end;gap:14px;transition:transform 1.6s ease-in}
+.train.join{gap:2px}
+.train.go{transform:translateX(120vw)}
+.loco{position:relative;width:clamp(130px,16vw,170px);height:clamp(120px,15vw,160px);background:#e5484d;border-radius:22px 22px 10px 10px;display:grid;place-items:center;box-shadow:inset 0 -14px 0 rgba(0,0,0,.15)}
+.loco img{width:85%;height:85%;object-fit:contain;transform:scaleX(-1)}
+.loco .smoke{position:absolute;top:-30px;left:20%;width:30px;height:30px;border-radius:50%;background:#fff;opacity:.8;animation:smoke 1.4s ease-out infinite}
+@keyframes smoke{to{transform:translate(-30px,-40px) scale(2);opacity:0}}
+.wagon{width:clamp(110px,13vw,140px);height:clamp(100px,12vw,124px);border-radius:16px;background:#fff;display:grid;place-items:center;font-size:clamp(56px,7vw,76px);box-shadow:0 8px 0 rgba(43,35,80,.18);position:relative}
+.wagon::before,.wagon::after{content:"";position:absolute;bottom:-14px;width:26px;height:26px;border-radius:50%;background:#2b2350;border:5px solid #9aa3b5}
+.wagon::before{left:14px}.wagon::after{right:14px}
+.wagon.c{border:6px solid var(--con)}.wagon.v{border:6px solid var(--vow)}
+.wagon.slot{border-style:dashed;color:#b9bdc9;background:rgba(255,255,255,.6)}
+.wagon.hooked{animation:munch .5s ease}
+.yard{display:flex;flex-direction:column;gap:22px;margin-top:6px}
+.yrow{display:flex;gap:22px;justify-content:center}
+.wagon.pick.used{opacity:.25}
+.wagon.pick.wrong{animation:shake .4s ease}
+@media (prefers-reduced-motion:reduce){.bigdragon.hungry,.loco .smoke{animation:none}}
+
+/* ---------- v10 story mix ---------- */
+.meetstage{gap:14px}
+.meetfield{position:relative;display:flex;align-items:center;gap:clamp(30px,8vw,120px);padding:20px}
+.friend{background:#fff;border-radius:30px;box-shadow:var(--shadow);padding:12px;display:flex;flex-direction:column;align-items:center;touch-action:none;transition:transform .3s}
+.friend .fpic{width:clamp(150px,20vw,210px);aspect-ratio:1;display:grid;place-items:center}
+.friend .fpic img{width:90%;height:90%;object-fit:contain}
+.friend .flet{font-size:clamp(56px,7vw,80px);line-height:1}
+.friend.fc{cursor:grab;animation:bob 2s ease-in-out infinite}
+.friend.drag{transition:none;animation:none;z-index:5;box-shadow:0 20px 40px rgba(43,35,80,.3)}
+.meetfield .heart{font-size:50px;opacity:.35}
+.meetfield.met .heart{opacity:1;animation:munch .6s ease}
+.meetfield.met .fc{transform:translateX(40%) rotate(-6deg)}
+.meetfield.met .fv{transform:translateX(-40%) rotate(6deg)}
+.meethand{position:absolute;left:18%;bottom:-10px;animation:meetgo 1.6s ease-in-out infinite}
+@keyframes meetgo{0%{transform:translateX(0)}70%{transform:translateX(min(40vw,380px))}100%{transform:translateX(0)}}
+.meetres{min-height:10px}
+.wordbits{display:flex;gap:16px;font-size:64px;background:#fff;border-radius:24px;padding:4px 18px}
+.wordbits span{opacity:.3}.wordbits span.on{opacity:1}
+.loco .driver{width:90%;height:90%;object-fit:cover;border-radius:18px}
+.flyby{position:fixed;top:90px;left:-160px;width:120px;animation:flyby 9s linear infinite;pointer-events:none;z-index:3}
+.flyby>*{width:100%;height:auto;border-radius:20px}
+@keyframes flyby{0%{transform:translate(0,0) rotate(-6deg)}50%{transform:translate(60vw,30px) rotate(6deg)}100%{transform:translate(120vw,0) rotate(-6deg)}}
+@media (prefers-reduced-motion:reduce){.flyby,.friend.fc,.meethand{animation:none}}
