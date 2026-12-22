@@ -41,6 +41,9 @@ async def run():
     return await asyncio.gather(*[one(k, t, sem) for k, t in narr.items()])
 files = asyncio.run(run())
 audio = json.load(open(os.path.join(HERE,'..','audio5_base.json')))
+# 2026-12-22 Miri: the 't' was wrong ('te' = 'teu'). Use the released t cut from the end of 'ette' (les_sons_en_francais).
+for f in os.listdir(HERE):
+    if f.startswith('snd_') and f.endswith('.mp3'): audio[f[:-4]] = base64.b64encode(open(os.path.join(HERE, f), 'rb').read()).decode()
 for k, f in files:
     # trim silence, mono 48k mp3 like the rest
     p = subprocess.run(['ffmpeg','-loglevel','error','-i',f,'-af','silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse','-ac','1','-b:a','48k','-f','mp3','-'], capture_output=True, check=True)
