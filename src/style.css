@@ -379,3 +379,19 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 .flyby>*{width:100%;height:auto;border-radius:20px}
 @keyframes flyby{0%{transform:translate(0,0) rotate(-6deg)}50%{transform:translate(60vw,30px) rotate(6deg)}100%{transform:translate(120vw,0) rotate(-6deg)}}
 @media (prefers-reduced-motion:reduce){.flyby,.friend.fc,.meethand{animation:none}}
+
+/* ---------- v11 letters come to life ---------- */
+.liverow{display:flex;gap:clamp(14px,3vw,40px);transition:gap .5s}
+.livebox{position:relative;background:rgba(255,255,255,.93);border-radius:30px;box-shadow:var(--shadow);padding:8px;transition:transform .5s}
+.facewrap{position:absolute;left:50%;top:30%;width:52%;transform:translate(-50%,-50%) scale(0);transition:transform .45s cubic-bezier(.3,1.8,.5,1);pointer-events:none}
+.facewrap .face{width:100%;height:auto;display:block}
+.livebox.awake .facewrap{transform:translate(-50%,-50%) scale(1)}
+.livebox.awake{animation:wake .6s ease}
+@keyframes wake{30%{transform:translateY(-24px) rotate(-5deg)}60%{transform:translateY(0) rotate(4deg)}}
+.livebox.awake .pu{animation:look 2.4s ease-in-out infinite}
+@keyframes look{0%,100%{transform:translateX(0)}30%{transform:translateX(4px)}60%{transform:translateX(-4px)}}
+.liverow.hug{gap:0}
+.liverow.hug .livebox:first-child{transform:rotate(-6deg) translateX(10px)}
+.liverow.hug .livebox:last-child{transform:rotate(6deg) translateX(-10px)}
+.liverow.dance .livebox{animation:happy .5s ease 3}
+@media (prefers-reduced-motion:reduce){.livebox.awake .pu{animation:none}}

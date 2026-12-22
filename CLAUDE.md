@@ -49,6 +49,7 @@ Spelling notation in src/curriculum.py: (xx) letter team, [x] silent letter, - s
 - No 4+ sound words for now: words with more than 3 sounds are read syllable by syllable (sylBySyl), and left out of word/pick lists. Parent setting "Mots de 4 sons ou plus" turns them back on.
 - spread(): never the same syllable twice in a row; one-syllable lessons have only 2 slides.
 - Six pups now (policier, pompier, pilote, chantier, marin, nature): in colouring, as train drivers, and a pilot pup flying over the balloons.
+- Les lettres se réveillent (ACT.alive, Miri's idea, src/games11.js): she colours both letters of a 2-sound syllable; each grows eyes and a smile and says its sound, then they hug and say the syllable.
 
 ## Lessons learned
 - Never use synthesized isolated phonemes; real recordings only (Miri is a native speaker).
